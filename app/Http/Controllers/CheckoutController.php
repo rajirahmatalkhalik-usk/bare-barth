@@ -130,7 +130,7 @@ class CheckoutController extends Controller
                 'status' => 'pending',
                 'shipping_address' => "{$data['street_address']}, {$data['city']} {$data['postal_code']}",
                 'courier' => $data['courier'],
-                'shipping' => "{$courier['name']} - {$courier['eta']}",
+                'shipping' => $courier['name'] . ' - ' . Shipping::eta($data['courier']),
                 'notes' => $data['notes'] ?? null,
             ]);
 
@@ -171,7 +171,7 @@ class CheckoutController extends Controller
         } catch (\Throwable $e) {
             Log::warning('Midtrans Snap gagal untuk order #' . $order->id . ': ' . $e->getMessage());
             return redirect()->route('user.order.detail', $order->id)
-                ->with('error', 'Pesanan dibuat, tetapi pembayaran online sedang tidak tersedia. Silakan transfer manual dan unggah bukti pembayaran.');
+                ->with('error', __('Your order was placed, but online payment is currently unavailable. Please make a manual transfer and upload the proof of payment.'));
         }
 
         return redirect()->route('checkout.payment', $order->id);
@@ -202,7 +202,7 @@ class CheckoutController extends Controller
 
         $order = $this->ownedOrder($id);
         if ($order->status !== 'pending') {
-            return back()->with('error', 'Bukti pembayaran hanya bisa diunggah untuk pesanan yang menunggu pembayaran.');
+            return back()->with('error', __('Proof of payment can only be uploaded for orders awaiting payment.'));
         }
 
         if ($order->payment_proof) {
@@ -212,7 +212,7 @@ class CheckoutController extends Controller
             'payment_proof' => $request->file('payment_proof')->store('payment_proofs', 'public'),
         ]);
 
-        return back()->with('success', 'Bukti pembayaran berhasil diunggah! Admin akan segera memverifikasi.');
+        return back()->with('success', __('Proof of payment uploaded! The admin will verify it shortly.'));
     }
 
     private function ownedOrder($id): Order
@@ -232,7 +232,7 @@ class CheckoutController extends Controller
         ])->all();
 
         if ($order->shipping_cost > 0) {
-            $items[] = ['id' => 'SHIPPING', 'price' => $order->shipping_cost, 'quantity' => 1, 'name' => 'Ongkos Kirim'];
+            $items[] = ['id' => 'SHIPPING', 'price' => $order->shipping_cost, 'quantity' => 1, 'name' => __('Shipping Cost')];
         }
         if ($order->discount > 0) {
             $items[] = ['id' => 'DISCOUNT', 'price' => -$order->discount, 'quantity' => 1, 'name' => 'Voucher ' . $order->voucher_code];

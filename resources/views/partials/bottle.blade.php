@@ -30,7 +30,7 @@
     $labelName = isset($name) ? \Illuminate\Support\Str::upper($name) : null;
 @endphp
 
-<svg class="glass-bottle w-48 h-64" viewBox="0 0 200 320" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Botol parfum bare barth{{ $labelName ? ' ' . $labelName : '' }}">
+<svg class="glass-bottle w-48 h-64" viewBox="0 0 200 320" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{{ __('bare barth perfume bottle') }}{{ $labelName ? ' ' . $labelName : '' }}">
     <defs>
         {{-- Cairan: gelap di tepi, terang di tengah (efek silinder) --}}
         <linearGradient id="juice-{{ $uid }}" x1="0" y1="0" x2="1" y2="0">

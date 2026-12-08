@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     @include('partials.head')
-    <title>@yield('title', 'Luxury Perfumes') | BARE BARTH</title>
+    <title>@yield('title', __('Luxury Perfumes')) | BARE BARTH</title>
     @stack('head')
 </head>
 <body data-auth="{{ auth()->check() ? 1 : 0 }}" data-free-shipping="{{ \App\Support\Shipping::FREE_THRESHOLD }}" class="font-sans antialiased overflow-x-hidden min-h-screen flex flex-col @yield('body-class', 'bg-[#DDE0D8] text-[#1A1A1A]')">
 
     {{-- ANNOUNCEMENT BAR --}}
     <div class="bg-[#1A1A1A] text-[#DDE0D8] text-[10px] uppercase tracking-[0.2em] text-center px-4 py-2">
-        Gratis ongkir untuk pembelian di atas Rp {{ number_format(\App\Support\Shipping::FREE_THRESHOLD, 0, ',', '.') }}
-        <span class="hidden sm:inline">&nbsp;·&nbsp; 100% Authentic &nbsp;·&nbsp; Pembayaran Aman</span>
+        {{ __('Free shipping on orders over Rp :amount', ['amount' => number_format(\App\Support\Shipping::FREE_THRESHOLD, 0, ',', '.')]) }}
+        <span class="hidden sm:inline">&nbsp;·&nbsp; {{ __('100% Authentic') }} &nbsp;·&nbsp; {{ __('Secure Payment') }}</span>
     </div>
 
     @include('partials.navbar')
@@ -44,6 +44,7 @@
         {{-- Keranjang milik akun ini (dari database). Keranjang tamu di browser tidak dipakai saat login. --}}
         <script>window.BB_CART = @js(\App\Support\UserCart::items(auth()->user()));</script>
     @endauth
+    @include('partials.js-i18n')
     <script src="{{ asset('js/script.js') }}"></script>
     @stack('scripts')
 </body>

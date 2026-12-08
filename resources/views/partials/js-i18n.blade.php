@@ -1,0 +1,41 @@
+{{-- Terjemahan untuk teks yang dibuat oleh JavaScript (public/js/script.js & halaman checkout).
+     Kunci = teks English; nilai = teks sesuai bahasa aktif. --}}
+@php
+    $jsStrings = [
+        'Please open the product page to add it to your bag.',
+        'Only :count left in stock.',
+        'Not enough stock!',
+        'Add <strong>:amount</strong> more for <strong>free shipping</strong>.',
+        'Congratulations! Your order ships <strong>free</strong>.',
+        'Your shopping bag is empty.',
+        'Explore Collection',
+        'Decrease',
+        'Increase',
+        'Remove',
+        'Your bag is empty!',
+        'In stock: :count',
+        'Out of stock',
+        'Add to Shopping Bag',
+        'Out of Stock',
+        'Top',
+        'Heart',
+        'Base',
+        'Please select a star rating first!',
+        'Sending...',
+        'Please log in to save favorites.',
+        'Added to favorites!',
+        'Removed from favorites.',
+        'Could not update favorites. Please try again.',
+        'THE',
+        'ESSENCE',
+        'OF',
+        'PRESENCE.',
+        'BRINGING CLARITY AND CONNECTION BACK TO YOUR EVERYDAY RITUAL.',
+        'ALL PRODUCTS',
+        'ESSENCES',
+        'JOURNAL',
+        'JOIN',
+        'RITUAL.',
+    ];
+@endphp
+<script>window.BB_I18N = @js(collect($jsStrings)->mapWithKeys(fn ($s) => [$s => __($s)]));</script>

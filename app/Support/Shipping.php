@@ -12,12 +12,12 @@ class Shipping
     public const FREE_THRESHOLD = 2000000;
 
     public const COURIERS = [
-        'jne_reg'       => ['name' => 'JNE REG',       'eta' => '2-3 Hari', 'extra' => 0],
-        'jnt_reg'       => ['name' => 'J&T Express',   'eta' => '2-4 Hari', 'extra' => 1000],
-        'sicepat_reg'   => ['name' => 'SiCepat REG',   'eta' => '2-3 Hari', 'extra' => 2000],
-        'anteraja'      => ['name' => 'AnterAja',      'eta' => '2-4 Hari', 'extra' => 1500],
-        'ninja'         => ['name' => 'Ninja Xpress',  'eta' => '3-5 Hari', 'extra' => 500],
-        'pos_indonesia' => ['name' => 'POS Indonesia', 'eta' => '3-6 Hari', 'extra' => 3000],
+        'jne_reg'       => ['name' => 'JNE REG',       'eta' => '2-3', 'extra' => 0],
+        'jnt_reg'       => ['name' => 'J&T Express',   'eta' => '2-4', 'extra' => 1000],
+        'sicepat_reg'   => ['name' => 'SiCepat REG',   'eta' => '2-3', 'extra' => 2000],
+        'anteraja'      => ['name' => 'AnterAja',      'eta' => '2-4', 'extra' => 1500],
+        'ninja'         => ['name' => 'Ninja Xpress',  'eta' => '3-5', 'extra' => 500],
+        'pos_indonesia' => ['name' => 'POS Indonesia', 'eta' => '3-6', 'extra' => 3000],
     ];
 
     /** Kata kunci kota => tarif dasar. Urutan menentukan prioritas. */
@@ -55,11 +55,23 @@ class Shipping
         return $subtotalAfterDiscount >= self::FREE_THRESHOLD;
     }
 
+    /** Estimasi waktu kirim kurir dalam bahasa aktif, mis. "2-3 days" / "2-3 Hari". */
+    public static function eta(string $courier): string
+    {
+        return __(':range days', ['range' => self::COURIERS[$courier]['eta'] ?? '-']);
+    }
+
     /** Konfigurasi untuk JavaScript di halaman checkout. */
     public static function config(): array
     {
+        $couriers = self::COURIERS;
+        foreach ($couriers as $id => &$courier) {
+            $courier['eta'] = self::eta($id);
+        }
+        unset($courier);
+
         return [
-            'couriers' => self::COURIERS,
+            'couriers' => $couriers,
             'rates' => self::RATES,
             'defaultRate' => self::DEFAULT_RATE,
             'freeThreshold' => self::FREE_THRESHOLD,

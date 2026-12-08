@@ -20,7 +20,7 @@ class ReviewController extends Controller
         \App\Models\Product::findOrFail($product_id);
 
         if (Review::where('product_id', $product_id)->where('user_id', Auth::id())->exists()) {
-            return back()->with('error', 'Anda sudah memberikan ulasan untuk produk ini.');
+            return back()->with('error', __('You have already reviewed this product.'));
         }
 
         // 2. Proses Upload Foto (Jika ada)
@@ -48,11 +48,11 @@ class ReviewController extends Controller
                     'rating' => $review->rating,
                     'comment' => $review->comment,
                     'image' => $imagePath ? asset('storage/' . $imagePath) : null, // Kirim URL gambar
-                    'date' => $review->created_at->format('d M Y'),
+                    'date' => $review->created_at->translatedFormat('d M Y'),
                 ]
             ]);
         }
 
-        return back()->with('success', 'Ulasan berhasil ditambahkan!');
+        return back()->with('success', __('Review added successfully!'));
     }
 }

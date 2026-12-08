@@ -1,6 +1,6 @@
 @extends('layouts.store')
 
-@section('title', 'Luxury Perfumes')
+@section('title', __('Luxury Perfumes'))
 
 @section('content')
     {{-- HERO --}}
@@ -12,7 +12,7 @@
             <h1 id="typewriter-hero-title" class="text-[2.6rem] leading-[0.9] sm:text-5xl md:text-6xl xl:text-7xl font-extrabold text-[#DDE0D8] tracking-tighter uppercase font-display min-h-[9.5rem] sm:min-h-[11rem] md:min-h-[13.5rem] xl:min-h-[16.5rem]"></h1>
             <div class="md:absolute md:bottom-16 md:right-20 max-w-xs md:text-right">
                 <p id="typewriter-hero" class="text-[10px] tracking-[0.25em] uppercase font-medium text-white/60 mb-6 min-h-[2.5rem]"></p>
-                <a href="#shop" class="inline-block border-b border-white/30 text-white pb-1 text-[10px] uppercase tracking-[0.2em] font-bold hover:opacity-50 transition">Explore Collection</a>
+                <a href="#shop" class="inline-block border-b border-white/30 text-white pb-1 text-[10px] uppercase tracking-[0.2em] font-bold hover:opacity-50 transition">{{ __('Explore Collection') }}</a>
             </div>
         </div>
     </section>
@@ -21,10 +21,10 @@
     <section class="border-b border-black/10 bg-[#DDE0D8]">
         <div class="max-w-[1800px] mx-auto grid grid-cols-2 lg:grid-cols-4 gap-px bg-black/10">
             @foreach([
-                ['fa-truck-fast', 'Gratis Ongkir', 'Di atas Rp ' . number_format(\App\Support\Shipping::FREE_THRESHOLD / 1000000, 0) . ' jt'],
-                ['fa-certificate', '100% Authentic', 'Langsung dari atelier'],
-                ['fa-shield-halved', 'Pembayaran Aman', 'Diproses oleh Midtrans'],
-                ['fa-gift', 'Luxury Packaging', 'Siap jadi hadiah'],
+                ['fa-truck-fast', __('Free Shipping'), __('Over Rp :amount million', ['amount' => number_format(\App\Support\Shipping::FREE_THRESHOLD / 1000000, 0)])],
+                ['fa-certificate', __('100% Authentic'), __('Straight from the atelier')],
+                ['fa-shield-halved', __('Secure Payment'), __('Processed by Midtrans')],
+                ['fa-gift', __('Luxury Packaging'), __('Gift-ready')],
             ] as [$icon, $title, $desc])
                 <div class="flex items-center gap-3 px-4 sm:px-6 md:px-12 lg:px-8 py-5 md:py-6 bg-[#DDE0D8]">
                     <i class="fa-solid {{ $icon }} text-lg text-black/70 shrink-0"></i>
@@ -41,10 +41,10 @@
     <section id="shop" class="max-w-[1800px] mx-auto px-4 sm:px-6 md:px-12 py-16 md:py-24">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between border-b border-black/10 pb-6 mb-10 md:mb-12 gap-4" data-aos="fade-up">
             <div>
-                <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight font-display">BEST SELLERS</h2>
-                <p class="text-xs text-black/60 tracking-wider uppercase mt-1">Our most loved botanical compositions</p>
+                <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight font-display">{{ __('BEST SELLERS') }}</h2>
+                <p class="text-xs text-black/60 tracking-wider uppercase mt-1">{{ __('Our most loved botanical compositions') }}</p>
             </div>
-            <a href="{{ route('shop') }}" class="self-start sm:self-auto text-[10px] uppercase font-bold tracking-widest border border-black px-6 py-2.5 hover:bg-black hover:text-white transition">View All Products</a>
+            <a href="{{ route('shop') }}" class="self-start sm:self-auto text-[10px] uppercase font-bold tracking-widest border border-black px-6 py-2.5 hover:bg-black hover:text-white transition">{{ __('View All Products') }}</a>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-14 lg:gap-x-12">
@@ -52,7 +52,7 @@
                 @include('partials.product-card', ['product' => $product, 'showQuote' => true])
             @empty
                 <div class="col-span-full text-center py-10">
-                    <p class="text-lg font-bold">Data produk belum ada di database.</p>
+                    <p class="text-lg font-bold">{{ __('No products in the database yet.') }}</p>
                 </div>
             @endforelse
         </div>
@@ -74,20 +74,20 @@
         <div class="max-w-[1800px] mx-auto px-4 sm:px-6 md:px-12">
             <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10" data-aos="fade-up">
                 <div>
-                    <p class="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-2">Find your signature</p>
-                    <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight font-display">SHOP BY SCENT FAMILY</h2>
+                    <p class="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-2">{{ __('Find your signature') }}</p>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight font-display">{{ __('SHOP BY SCENT FAMILY') }}</h2>
                 </div>
-                <a href="{{ route('essences') }}" class="self-start sm:self-auto text-[10px] uppercase font-bold tracking-widest border-b border-white/40 pb-1 hover:opacity-60 transition">Tentang Bahan Kami</a>
+                <a href="{{ route('essences') }}" class="self-start sm:self-auto text-[10px] uppercase font-bold tracking-widest border-b border-white/40 pb-1 hover:opacity-60 transition">{{ __('About Our Ingredients') }}</a>
             </div>
 
             <div class="flex lg:grid lg:grid-cols-7 gap-3 md:gap-4 overflow-x-auto snap-x snap-mandatory -mx-4 px-4 sm:mx-0 sm:px-0 pb-2 [scrollbar-width:none]">
                 @foreach(\App\Models\Product::FAMILIES as $key => $label)
                     <a href="{{ route('shop', ['family' => [$key]]) }}" class="group relative shrink-0 w-[42%] sm:w-[28%] lg:w-auto aspect-[3/4] rounded-xl overflow-hidden snap-start" data-aos="fade-up" data-aos-delay="{{ $loop->index * 60 }}">
-                        <img src="{{ $familyImages[$key] }}" alt="{{ $label }}" loading="lazy" class="absolute inset-0 w-full h-full object-cover grayscale group-hover:grayscale-0 group-hover:scale-105 transition duration-700">
+                        <img src="{{ $familyImages[$key] }}" alt="{{ __($label) }}" loading="lazy" class="absolute inset-0 w-full h-full object-cover grayscale group-hover:grayscale-0 group-hover:scale-105 transition duration-700">
                         <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent"></div>
                         <div class="absolute bottom-0 left-0 right-0 p-4">
-                            <p class="font-display font-bold uppercase tracking-widest text-sm">{{ $label }}</p>
-                            <p class="text-[10px] text-white/60">{{ $families[$key] ?? 0 }} parfum</p>
+                            <p class="font-display font-bold uppercase tracking-widest text-sm">{{ __($label) }}</p>
+                            <p class="text-[10px] text-white/60">{{ trans_choice(':count perfume|:count perfumes', $families[$key] ?? 0) }}</p>
                         </div>
                     </a>
                 @endforeach
@@ -99,8 +99,8 @@
     <section class="py-16 md:py-24 px-6 text-center bg-[#DDE0D8] border-t border-black/10" data-aos="zoom-in">
         <i class="fa-solid fa-quote-left text-4xl text-black/10 mb-6"></i>
         <h3 class="text-xl sm:text-2xl md:text-4xl font-light italic text-black/80 max-w-4xl mx-auto leading-relaxed font-display">
-            "A daily gesture that reconnects the body with the landscape it once belonged to."
+            "{{ __('A daily gesture that reconnects the body with the landscape it once belonged to.') }}"
         </h3>
-        <p class="text-[10px] uppercase tracking-[0.3em] text-black/50 mt-8 font-display">— The BARE BARTH Atelier</p>
+        <p class="text-[10px] uppercase tracking-[0.3em] text-black/50 mt-8 font-display">— {{ __('The BARE BARTH Atelier') }}</p>
     </section>
 @endsection

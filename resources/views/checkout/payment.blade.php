@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     @include('partials.head')
-    <title>Pembayaran | BARE BARTH</title>
+    <title>{{ __('Payment') }} | BARE BARTH</title>
     <script type="text/javascript"
             src="https://app.sandbox.midtrans.com/snap/snap.js"
             data-client-key="{{ config('midtrans.client_key') }}"></script>
@@ -16,12 +16,12 @@
         </a>
 
         <div class="text-center mb-8 mt-2">
-            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-[0.3em] mb-2">Selesaikan Pembayaran</p>
-            <h1 class="text-2xl sm:text-3xl font-extrabold uppercase tracking-tight font-display">Pesanan #{{ $order->id }}</h1>
+            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-[0.3em] mb-2">{{ __('Complete Your Payment') }}</p>
+            <h1 class="text-2xl sm:text-3xl font-extrabold uppercase tracking-tight font-display">{{ __('Order #:id', ['id' => $order->id]) }}</h1>
         </div>
 
         <div class="bg-gray-50 rounded-xl border border-gray-200 p-4 mb-6">
-            <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-3">Produk yang Dibeli</p>
+            <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-3">{{ __('Items Purchased') }}</p>
             <div class="space-y-3">
                 @foreach($order->items as $item)
                     <div class="flex items-center gap-3 border-b border-gray-200 pb-3 last:border-0 last:pb-0">
@@ -37,27 +37,27 @@
                 @endforeach
             </div>
             <div class="border-t border-gray-200 mt-3 pt-3 space-y-1 text-xs text-gray-600">
-                <div class="flex justify-between"><span>Subtotal</span><span>Rp {{ number_format($order->subtotal, 0, ',', '.') }}</span></div>
+                <div class="flex justify-between"><span>{{ __('Subtotal') }}</span><span>Rp {{ number_format($order->subtotal, 0, ',', '.') }}</span></div>
                 @if($order->discount)
-                    <div class="flex justify-between text-green-700"><span>Voucher {{ $order->voucher_code }}</span><span>- Rp {{ number_format($order->discount, 0, ',', '.') }}</span></div>
+                    <div class="flex justify-between text-green-700"><span>{{ __('Voucher') }} {{ $order->voucher_code }}</span><span>- Rp {{ number_format($order->discount, 0, ',', '.') }}</span></div>
                 @endif
-                <div class="flex justify-between"><span>Ongkir ({{ $order->shipping }})</span><span>{{ $order->shipping_cost ? 'Rp ' . number_format($order->shipping_cost, 0, ',', '.') : 'GRATIS' }}</span></div>
+                <div class="flex justify-between"><span>{{ __('Shipping') }} ({{ $order->shipping }})</span><span>{{ $order->shipping_cost ? 'Rp ' . number_format($order->shipping_cost, 0, ',', '.') : __('FREE') }}</span></div>
             </div>
         </div>
 
         <div class="text-center mb-8 bg-[#DDE0D8]/50 p-6 rounded-xl border border-black/10">
-            <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2">Total Tagihan</p>
+            <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2">{{ __('Amount Due') }}</p>
             <h2 class="text-3xl sm:text-4xl font-extrabold text-[#1A1A1A] break-words">Rp {{ number_format($order->total_price, 0, ',', '.') }}</h2>
         </div>
 
         <button id="pay-button" class="w-full bg-[#1A1A1A] text-white py-4 text-xs uppercase tracking-[0.2em] font-bold rounded-xl hover:bg-gray-800 transition shadow-lg shadow-black/20 mb-4 flex items-center justify-center gap-2">
-            <i class="fa-solid fa-shield-halved text-gray-400"></i> Bayar Sekarang
+            <i class="fa-solid fa-shield-halved text-gray-400"></i> {{ __('Pay Now') }}
         </button>
 
-        <a href="{{ route('user.order.detail', $order->id) }}" class="block text-center text-[10px] uppercase tracking-widest font-bold text-gray-500 hover:text-black mb-4">Bayar nanti / transfer manual</a>
+        <a href="{{ route('user.order.detail', $order->id) }}" class="block text-center text-[10px] uppercase tracking-widest font-bold text-gray-500 hover:text-black mb-4">{{ __('Pay later / manual transfer') }}</a>
 
         <p class="text-center text-[10px] text-gray-400 leading-relaxed">
-            Pembayaran aman diproses oleh <strong>Midtrans</strong>.
+            {!! __('Payments are securely processed by :provider.', ['provider' => '<strong>Midtrans</strong>']) !!}
         </p>
     </div>
 
@@ -73,7 +73,7 @@
                     window.location.href = "{{ route('checkout.success', $order->id) }}";
                 },
                 onError: function(result){
-                    alert("Pembayaran gagal!");
+                    alert(@js(__('Payment failed!')));
                 }
             });
         };

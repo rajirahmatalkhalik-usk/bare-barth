@@ -26,7 +26,7 @@ class CartPricing
         }
 
         if (! $qtyById) {
-            throw ValidationException::withMessages(['items' => 'Keranjang Anda kosong.']);
+            throw ValidationException::withMessages(['items' => __('Your cart is empty.')]);
         }
 
         $query = Product::whereIn('id', array_keys($qtyById));
@@ -38,13 +38,13 @@ class CartPricing
         foreach ($qtyById as $id => $qty) {
             $product = $products->get($id);
             if (! $product) {
-                throw ValidationException::withMessages(['items' => 'Salah satu produk di keranjang sudah tidak tersedia.']);
+                throw ValidationException::withMessages(['items' => __('One of the products in your cart is no longer available.')]);
             }
             if ($product->stock < $qty) {
                 throw ValidationException::withMessages([
                     'items' => $product->stock > 0
-                        ? "Stok {$product->name} tersisa {$product->stock}."
-                        : "{$product->name} sedang habis.",
+                        ? __('Only :count of :name left in stock.', ['count' => $product->stock, 'name' => $product->name])
+                        : __(':name is out of stock.', ['name' => $product->name]),
                 ]);
             }
             $lineTotal = $product->price * $qty;
@@ -68,7 +68,7 @@ class CartPricing
         $voucher = $query->first();
 
         if (! $voucher) {
-            throw ValidationException::withMessages(['voucher_code' => 'Kode voucher tidak ditemukan.']);
+            throw ValidationException::withMessages(['voucher_code' => __('Voucher code not found.')]);
         }
         if ($error = $voucher->validationError($subtotal)) {
             throw ValidationException::withMessages(['voucher_code' => $error]);

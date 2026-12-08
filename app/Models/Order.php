@@ -10,13 +10,20 @@ class Order extends Model
 {
     use HasFactory;
 
+    /** Label status dalam English; diterjemahkan lewat __() saat ditampilkan (lihat statusLabel / statuses). */
     public const STATUSES = [
-        'pending'   => 'Menunggu Pembayaran',
-        'success'   => 'Lunas / Diproses',
-        'shipped'   => 'Sedang Dikirim',
-        'completed' => 'Selesai',
-        'failed'    => 'Gagal / Dibatalkan',
+        'pending'   => 'Awaiting Payment',
+        'success'   => 'Paid / Processing',
+        'shipped'   => 'In Transit',
+        'completed' => 'Completed',
+        'failed'    => 'Failed / Cancelled',
     ];
+
+    /** Daftar status dengan label dalam bahasa aktif. */
+    public static function statuses(): array
+    {
+        return array_map(fn ($label) => __($label), self::STATUSES);
+    }
 
     protected $fillable = [
         'user_id', 'recipient_name', 'phone', 'subtotal', 'discount', 'voucher_code',
@@ -40,7 +47,7 @@ class Order extends Model
 
     public function statusLabel(): string
     {
-        return self::STATUSES[$this->status] ?? ucfirst($this->status);
+        return isset(self::STATUSES[$this->status]) ? __(self::STATUSES[$this->status]) : ucfirst($this->status);
     }
 
     /**

@@ -6,7 +6,7 @@
 @section('content')
     <div class="flex gap-2 mb-4 overflow-x-auto pb-1">
         <a href="{{ route('admin.orders') }}" class="whitespace-nowrap px-4 py-2 rounded-full text-xs font-bold border {{ ! $status ? 'bg-black text-white border-black' : 'bg-white text-gray-600 border-gray-200 hover:border-black' }}">Semua ({{ $counts->sum() }})</a>
-        @foreach(\App\Models\Order::STATUSES as $key => $label)
+        @foreach(\App\Models\Order::statuses() as $key => $label)
             <a href="{{ route('admin.orders', ['status' => $key]) }}" class="whitespace-nowrap px-4 py-2 rounded-full text-xs font-bold border {{ $status === $key ? 'bg-black text-white border-black' : 'bg-white text-gray-600 border-gray-200 hover:border-black' }}">{{ $label }} ({{ $counts[$key] ?? 0 }})</a>
         @endforeach
     </div>

@@ -1,11 +1,11 @@
 @php
     $navLinks = [
-        ['route' => 'home',     'label' => 'Home'],
-        ['route' => 'essences', 'label' => 'Essences'],
-        ['route' => 'ritual',   'label' => 'Ritual'],
-        ['route' => 'origin',   'label' => 'Origin'],
-        ['route' => 'journal',  'label' => 'Journal'],
-        ['route' => 'shop',     'label' => 'Shop'],
+        ['route' => 'home',     'label' => __('Home')],
+        ['route' => 'essences', 'label' => __('Essences')],
+        ['route' => 'ritual',   'label' => __('Ritual')],
+        ['route' => 'origin',   'label' => __('Origin')],
+        ['route' => 'journal',  'label' => __('Journal')],
+        ['route' => 'shop',     'label' => __('Shop')],
     ];
     $isAdmin = auth()->check() && auth()->user()->role === 'admin';
 @endphp
@@ -15,7 +15,7 @@
 
         {{-- KIRI: HAMBURGER (MOBILE) + LOGO --}}
         <div class="flex items-center gap-3 lg:flex-1 lg:basis-0">
-            <button type="button" onclick="toggleMobileNav()" aria-label="Buka menu" aria-controls="mobile-nav" aria-expanded="false"
+            <button type="button" onclick="toggleMobileNav()" aria-label="{{ __('Open menu') }}" aria-controls="mobile-nav" aria-expanded="false"
                     id="mobile-nav-button" class="lg:hidden -ml-2 w-10 h-10 flex items-center justify-center text-black hover:opacity-60 transition">
                 <i class="fa-solid fa-bars text-lg"></i>
             </button>
@@ -34,37 +34,38 @@
         {{-- KANAN: AKUN, KERANJANG, LOGO --}}
         <div class="flex items-center justify-end gap-2 lg:gap-3 lg:flex-1 lg:basis-0">
             <div class="hidden lg:flex items-center gap-3">
+                @include('partials.lang-switch', ['class' => 'text-black mr-1'])
                 @auth
                     @if($isAdmin)
-                        <a href="{{ route('admin.dashboard') }}" class="text-[10px] uppercase font-bold tracking-widest border border-black px-3 py-1.5 text-black hover:bg-black hover:text-white transition whitespace-nowrap">Admin</a>
-                        <button type="button" onclick="openLogoutModal()" class="text-[10px] uppercase font-bold tracking-widest text-red-600 hover:opacity-50 transition whitespace-nowrap">Logout</button>
+                        <a href="{{ route('admin.dashboard') }}" class="text-[10px] uppercase font-bold tracking-widest border border-black px-3 py-1.5 text-black hover:bg-black hover:text-white transition whitespace-nowrap">{{ __('Admin') }}</a>
+                        <button type="button" onclick="openLogoutModal()" class="text-[10px] uppercase font-bold tracking-widest text-red-600 hover:opacity-50 transition whitespace-nowrap">{{ __('Logout') }}</button>
                     @else
-                        <a href="{{ route('favorites.index') }}" aria-label="Favorit" title="Favorit" class="w-10 h-10 flex items-center justify-center hover:opacity-60 transition {{ request()->routeIs('favorites.*') ? 'text-black' : 'text-black/80' }}">
+                        <a href="{{ route('favorites.index') }}" aria-label="{{ __('Favorites') }}" title="{{ __('Favorites') }}" class="w-10 h-10 flex items-center justify-center hover:opacity-60 transition {{ request()->routeIs('favorites.*') ? 'text-black' : 'text-black/80' }}">
                             <i class="{{ request()->routeIs('favorites.*') ? 'fa-solid' : 'fa-regular' }} fa-heart text-lg"></i>
                         </a>
                         {{-- MENU AKUN (DROPDOWN) --}}
                         <div class="relative" id="account-menu">
-                            <button type="button" onclick="toggleAccountMenu()" aria-haspopup="true" aria-expanded="false" id="account-menu-button" aria-label="Menu akun"
+                            <button type="button" onclick="toggleAccountMenu()" aria-haspopup="true" aria-expanded="false" id="account-menu-button" aria-label="{{ __('Account menu') }}"
                                     class="w-10 h-10 flex items-center justify-center hover:opacity-60 transition">
                                 <i class="fa-regular fa-user text-lg text-black"></i>
                             </button>
                             <div id="account-menu-panel" class="hidden absolute right-0 top-full mt-2 w-56 bg-[#DDE0D8] border border-black/10 rounded-xl shadow-xl py-2 z-50">
-                                <p class="px-4 pt-1 pb-3 mb-1 border-b border-black/10 text-xs text-black/60">Halo, <span class="font-bold text-black">{{ \Illuminate\Support\Str::limit(auth()->user()->name, 20) }}</span></p>
-                                <a href="{{ route('profile') }}" class="flex items-center gap-3 px-4 py-2.5 text-[11px] uppercase font-bold tracking-widest text-black hover:bg-black/5"><i class="fa-regular fa-user w-4"></i> Profil</a>
-                                <a href="{{ route('user.orders') }}" class="flex items-center gap-3 px-4 py-2.5 text-[11px] uppercase font-bold tracking-widest text-black hover:bg-black/5"><i class="fa-solid fa-receipt w-4"></i> Pesanan</a>
-                                <a href="{{ route('favorites.index') }}" class="flex items-center gap-3 px-4 py-2.5 text-[11px] uppercase font-bold tracking-widest text-black hover:bg-black/5"><i class="fa-regular fa-heart w-4"></i> Favorit</a>
-                                <button type="button" onclick="toggleAccountMenu(false); openLogoutModal()" class="w-full mt-1 pt-3 border-t border-black/10 flex items-center gap-3 px-4 py-2.5 text-[11px] uppercase font-bold tracking-widest text-red-600 hover:bg-red-50"><i class="fa-solid fa-right-from-bracket w-4"></i> Logout</button>
+                                <p class="px-4 pt-1 pb-3 mb-1 border-b border-black/10 text-xs text-black/60">{{ __('Hello,') }} <span class="font-bold text-black">{{ \Illuminate\Support\Str::limit(auth()->user()->name, 20) }}</span></p>
+                                <a href="{{ route('profile') }}" class="flex items-center gap-3 px-4 py-2.5 text-[11px] uppercase font-bold tracking-widest text-black hover:bg-black/5"><i class="fa-regular fa-user w-4"></i> {{ __('Profile') }}</a>
+                                <a href="{{ route('user.orders') }}" class="flex items-center gap-3 px-4 py-2.5 text-[11px] uppercase font-bold tracking-widest text-black hover:bg-black/5"><i class="fa-solid fa-receipt w-4"></i> {{ __('Orders') }}</a>
+                                <a href="{{ route('favorites.index') }}" class="flex items-center gap-3 px-4 py-2.5 text-[11px] uppercase font-bold tracking-widest text-black hover:bg-black/5"><i class="fa-regular fa-heart w-4"></i> {{ __('Favorites') }}</a>
+                                <button type="button" onclick="toggleAccountMenu(false); openLogoutModal()" class="w-full mt-1 pt-3 border-t border-black/10 flex items-center gap-3 px-4 py-2.5 text-[11px] uppercase font-bold tracking-widest text-red-600 hover:bg-red-50"><i class="fa-solid fa-right-from-bracket w-4"></i> {{ __('Logout') }}</button>
                             </div>
                         </div>
                     @endif
                 @else
-                    <a href="{{ route('login') }}" class="text-[10px] uppercase font-bold tracking-widest border border-black px-3 py-1.5 text-black hover:bg-black hover:text-white transition whitespace-nowrap">Login</a>
-                    <a href="{{ route('register') }}" class="text-[10px] uppercase font-bold tracking-widest bg-black text-white border border-black px-3 py-1.5 hover:bg-gray-800 transition whitespace-nowrap">Daftar</a>
+                    <a href="{{ route('login') }}" class="text-[10px] uppercase font-bold tracking-widest border border-black px-3 py-1.5 text-black hover:bg-black hover:text-white transition whitespace-nowrap">{{ __('Login') }}</a>
+                    <a href="{{ route('register') }}" class="text-[10px] uppercase font-bold tracking-widest bg-black text-white border border-black px-3 py-1.5 hover:bg-gray-800 transition whitespace-nowrap">{{ __('Register') }}</a>
                 @endauth
             </div>
 
             @unless($isAdmin)
-                <button type="button" onclick="toggleCart()" aria-label="Buka keranjang" class="relative w-10 h-10 flex items-center justify-center hover:opacity-70 transition">
+                <button type="button" onclick="toggleCart()" aria-label="{{ __('Open bag') }}" class="relative w-10 h-10 flex items-center justify-center hover:opacity-70 transition">
                     <i class="fa-solid fa-bag-shopping text-lg text-black"></i>
                     <span id="cart-count" class="hidden absolute top-1 right-0.5 bg-black text-white text-[9px] min-w-4 h-4 px-1 rounded-full flex items-center justify-center font-bold">0</span>
                 </button>
@@ -81,11 +82,11 @@
     <aside id="mobile-nav-panel" class="absolute top-0 left-0 h-full w-[85%] max-w-sm bg-[#DDE0D8] shadow-2xl flex flex-col -translate-x-full transition-transform duration-300">
         <div class="h-16 px-5 flex items-center justify-between border-b border-black/10">
             <span class="font-display font-bold text-xl tracking-[0.15em]">BARE BARTH©</span>
-            <button type="button" onclick="toggleMobileNav(false)" aria-label="Tutup menu" class="w-10 h-10 -mr-2 flex items-center justify-center text-lg hover:opacity-60"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" onclick="toggleMobileNav(false)" aria-label="{{ __('Close menu') }}" class="w-10 h-10 -mr-2 flex items-center justify-center text-lg hover:opacity-60"><i class="fa-solid fa-xmark"></i></button>
         </div>
 
         <nav class="flex-1 overflow-y-auto px-5 py-6">
-            <p class="text-[10px] font-bold uppercase tracking-[0.25em] text-black/40 mb-3">Menu</p>
+            <p class="text-[10px] font-bold uppercase tracking-[0.25em] text-black/40 mb-3">{{ __('Menu') }}</p>
             <ul class="font-display uppercase">
                 @foreach($navLinks as $link)
                     <li>
@@ -96,29 +97,32 @@
                 @endforeach
             </ul>
 
-            <p class="text-[10px] font-bold uppercase tracking-[0.25em] text-black/40 mt-8 mb-3">Akun</p>
+            <p class="text-[10px] font-bold uppercase tracking-[0.25em] text-black/40 mt-8 mb-3">{{ __('Language') }}</p>
+            @include('partials.lang-switch', ['class' => 'text-black text-xs'])
+
+            <p class="text-[10px] font-bold uppercase tracking-[0.25em] text-black/40 mt-8 mb-3">{{ __('Account') }}</p>
             @auth
-                <p class="text-sm mb-4">Halo, <span class="font-bold">{{ auth()->user()->name }}</span></p>
+                <p class="text-sm mb-4">{{ __('Hello,') }} <span class="font-bold">{{ auth()->user()->name }}</span></p>
                 <div class="grid gap-2">
                     @if($isAdmin)
-                        <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 px-4 py-3 border border-black text-xs font-bold uppercase tracking-widest"><i class="fa-solid fa-gauge w-4"></i> Dashboard Admin</a>
+                        <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 px-4 py-3 border border-black text-xs font-bold uppercase tracking-widest"><i class="fa-solid fa-gauge w-4"></i> {{ __('Admin Dashboard') }}</a>
                     @else
-                        <a href="{{ route('favorites.index') }}" class="flex items-center gap-3 px-4 py-3 bg-white/60 text-xs font-bold uppercase tracking-widest"><i class="fa-regular fa-heart w-4"></i> Favorit</a>
-                        <a href="{{ route('profile') }}" class="flex items-center gap-3 px-4 py-3 bg-white/60 text-xs font-bold uppercase tracking-widest"><i class="fa-regular fa-user w-4"></i> Profil</a>
-                        <a href="{{ route('user.orders') }}" class="flex items-center gap-3 px-4 py-3 bg-white/60 text-xs font-bold uppercase tracking-widest"><i class="fa-solid fa-receipt w-4"></i> Pesanan</a>
+                        <a href="{{ route('favorites.index') }}" class="flex items-center gap-3 px-4 py-3 bg-white/60 text-xs font-bold uppercase tracking-widest"><i class="fa-regular fa-heart w-4"></i> {{ __('Favorites') }}</a>
+                        <a href="{{ route('profile') }}" class="flex items-center gap-3 px-4 py-3 bg-white/60 text-xs font-bold uppercase tracking-widest"><i class="fa-regular fa-user w-4"></i> {{ __('Profile') }}</a>
+                        <a href="{{ route('user.orders') }}" class="flex items-center gap-3 px-4 py-3 bg-white/60 text-xs font-bold uppercase tracking-widest"><i class="fa-solid fa-receipt w-4"></i> {{ __('Orders') }}</a>
                     @endif
                 </div>
             @else
                 <div class="grid grid-cols-2 gap-2">
-                    <a href="{{ route('login') }}" class="text-center text-xs uppercase font-bold tracking-widest border border-black py-3">Login</a>
-                    <a href="{{ route('register') }}" class="text-center text-xs uppercase font-bold tracking-widest bg-black text-white py-3">Daftar</a>
+                    <a href="{{ route('login') }}" class="text-center text-xs uppercase font-bold tracking-widest border border-black py-3">{{ __('Login') }}</a>
+                    <a href="{{ route('register') }}" class="text-center text-xs uppercase font-bold tracking-widest bg-black text-white py-3">{{ __('Register') }}</a>
                 </div>
             @endauth
         </nav>
 
         @auth
             <div class="p-5 border-t border-black/10">
-                <button type="button" onclick="toggleMobileNav(false); openLogoutModal()" class="w-full py-3 text-xs uppercase font-bold tracking-widest text-red-600 border border-red-600/40 hover:bg-red-600 hover:text-white transition">Logout</button>
+                <button type="button" onclick="toggleMobileNav(false); openLogoutModal()" class="w-full py-3 text-xs uppercase font-bold tracking-widest text-red-600 border border-red-600/40 hover:bg-red-600 hover:text-white transition">{{ __('Logout') }}</button>
             </div>
         @endauth
     </aside>
@@ -131,13 +135,13 @@
         <div class="mx-auto w-16 h-16 rounded-full bg-red-100 flex items-center justify-center mb-6">
             <i class="fa-solid fa-right-from-bracket text-2xl text-red-600"></i>
         </div>
-        <h3 class="font-display text-2xl font-bold mb-2 text-[#1A1A1A]">Konfirmasi Logout</h3>
-        <p class="text-sm text-gray-600 mb-8 leading-relaxed">Apakah Anda yakin ingin keluar dari akun <span class="font-bold">BARE BARTH</span>?</p>
+        <h3 class="font-display text-2xl font-bold mb-2 text-[#1A1A1A]">{{ __('Confirm Logout') }}</h3>
+        <p class="text-sm text-gray-600 mb-8 leading-relaxed">{!! __('Are you sure you want to log out of your :brand account?', ['brand' => '<span class="font-bold">BARE BARTH</span>']) !!}</p>
         <div class="flex gap-3">
-            <button type="button" onclick="closeLogoutModal()" class="flex-1 border border-black text-black py-3 text-[10px] uppercase tracking-widest font-bold rounded-lg hover:bg-gray-200 transition">Batal</button>
+            <button type="button" onclick="closeLogoutModal()" class="flex-1 border border-black text-black py-3 text-[10px] uppercase tracking-widest font-bold rounded-lg hover:bg-gray-200 transition">{{ __('Cancel') }}</button>
             <form action="{{ route('logout') }}" method="POST" class="flex-1">
                 @csrf
-                <button type="submit" class="w-full bg-black text-white py-3 text-[10px] uppercase tracking-widest font-bold rounded-lg hover:bg-red-700 transition">Ya, Logout</button>
+                <button type="submit" class="w-full bg-black text-white py-3 text-[10px] uppercase tracking-widest font-bold rounded-lg hover:bg-red-700 transition">{{ __('Yes, log out') }}</button>
             </form>
         </div>
     </div>

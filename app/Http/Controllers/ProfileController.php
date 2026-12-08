@@ -52,7 +52,7 @@ class ProfileController extends Controller
             ]);
         }
 
-        return back()->with('success', 'Profil berhasil diperbarui!');
+        return back()->with('success', __('Profile updated successfully!'));
     }
 
     // Menampilkan daftar semua pesanan pembeli
@@ -75,11 +75,11 @@ class ProfileController extends Controller
         $order = Order::where('user_id', Auth::id())->findOrFail($id);
 
         if ($order->status !== 'pending') {
-            return back()->with('error', 'Hanya pesanan yang menunggu pembayaran yang bisa dibatalkan.');
+            return back()->with('error', __('Only orders awaiting payment can be cancelled.'));
         }
 
         $order->transitionTo('failed');
-        return back()->with('success', 'Pesanan #' . $order->id . ' telah dibatalkan.');
+        return back()->with('success', __('Order #:id has been cancelled.', ['id' => $order->id]));
     }
 
     // Menandai pesanan selesai
@@ -89,9 +89,9 @@ class ProfileController extends Controller
 
         if ($order->status == 'shipped') {
             $order->update(['status' => 'completed']);
-            return back()->with('success', 'Pesanan telah diselesaikan. Terima kasih!');
+            return back()->with('success', __('Order completed. Thank you!'));
         }
 
-        return back()->with('error', 'Pesanan belum bisa diselesaikan.');
+        return back()->with('error', __('This order cannot be completed yet.'));
     }
 }

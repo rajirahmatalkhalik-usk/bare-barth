@@ -22,6 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // agar Laravel tahu koneksinya HTTPS (cookie secure, redirect, URL).
         $middleware->trustProxies(at: '*');
 
+        // Bahasa tampilan (English / Indonesia) dari pilihan pengunjung
+        $middleware->appendToGroup('web', \App\Http\Middleware\SetLocale::class);
+
         // Webhook Midtrans dikirim dari server Midtrans (tanpa token CSRF).
         // Keamanannya dijaga lewat verifikasi signature_key di MidtransController.
         $middleware->validateCsrfTokens(except: ['midtrans/callback']);

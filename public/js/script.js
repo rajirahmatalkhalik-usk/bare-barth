@@ -2,6 +2,16 @@
 // SCRIPT.JS — BARE BARTH (FINAL V13)
 // ==========================================
 
+/**
+ * Terjemahan teks JavaScript. Kunci = teks English; kamus diisi server (partials/js-i18n).
+ * t('Only :count left in stock.', { count: 3 })
+ */
+window.t = function (key, replace = {}) {
+    let text = (window.BB_I18N && window.BB_I18N[key]) || key;
+    Object.entries(replace).forEach(([k, v]) => { text = text.split(':' + k).join(v); });
+    return text;
+};
+
 document.addEventListener("DOMContentLoaded", function () {
 
     // ==========================================
@@ -103,7 +113,7 @@ document.addEventListener("DOMContentLoaded", function () {
     /** addToCart({id, name, price, stock, theme}, qty) — juga menerima format lama (title, price, stock). */
     function addToCart(product, qtyOrPrice, legacyStock) {
         if (typeof product !== 'object') {
-            showToast('Silakan buka detail produk untuk menambahkannya ke keranjang.', 'error');
+            showToast(t('Please open the product page to add it to your bag.'), 'error');
             return;
         }
         const qty = Math.max(1, Number(qtyOrPrice) || 1);
@@ -111,7 +121,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const currentQty = existing ? existing.qty : 0;
 
         if (currentQty + qty > product.stock) {
-            showToast(product.stock > currentQty ? `Stok tersisa ${product.stock}.` : 'Stok tidak mencukupi!', 'error');
+            showToast(product.stock > currentQty ? t('Only :count left in stock.', { count: product.stock }) : t('Not enough stock!'), 'error');
             return;
         }
 
@@ -151,8 +161,8 @@ document.addEventListener("DOMContentLoaded", function () {
             const percent = Math.min(100, Math.round((totalPrice / FREE_SHIPPING) * 100));
             progressEl.classList.toggle('hidden', cart.length === 0);
             progressEl.querySelector('[data-text]').innerHTML = remaining > 0
-                ? `Tambah <strong>${rupiah.format(remaining)}</strong> lagi untuk <strong>gratis ongkir</strong>.`
-                : '<i class="fa-solid fa-truck-fast mr-1"></i> Selamat! Pesanan Anda <strong>gratis ongkir</strong>.';
+                ? t('Add <strong>:amount</strong> more for <strong>free shipping</strong>.', { amount: rupiah.format(remaining) })
+                : '<i class="fa-solid fa-truck-fast mr-1"></i> ' + t('Congratulations! Your order ships <strong>free</strong>.');
             progressEl.querySelector('[data-bar]').style.width = percent + '%';
         }
 
@@ -162,8 +172,8 @@ document.addEventListener("DOMContentLoaded", function () {
             itemsEl.innerHTML = `
                 <div class="text-center py-14">
                     <i class="fa-solid fa-bag-shopping text-4xl text-black/15 mb-4"></i>
-                    <p class="text-xs text-black/50 tracking-wider uppercase mb-6">Your shopping bag is empty.</p>
-                    <a href="/shop" class="inline-block border border-black px-6 py-2.5 text-[10px] uppercase tracking-widest font-bold hover:bg-black hover:text-white transition">Explore Collection</a>
+                    <p class="text-xs text-black/50 tracking-wider uppercase mb-6">${t('Your shopping bag is empty.')}</p>
+                    <a href="/shop" class="inline-block border border-black px-6 py-2.5 text-[10px] uppercase tracking-widest font-bold hover:bg-black hover:text-white transition">${t('Explore Collection')}</a>
                 </div>`;
             return;
         }
@@ -177,13 +187,13 @@ document.addEventListener("DOMContentLoaded", function () {
                     <a href="/product/${item.id}" class="block text-xs font-bold tracking-wider truncate" style="font-family: Syne;">${escapeHtml(item.title)}</a>
                     <p class="text-[10px] text-black/60">${rupiah.format(item.price)}</p>
                     <div class="flex items-center gap-1.5 mt-1.5">
-                        <button onclick="changeQty(${index}, -1)" aria-label="Kurangi" class="w-7 h-7 bg-black/10 text-sm font-bold rounded flex items-center justify-center hover:bg-black/20">-</button>
+                        <button onclick="changeQty(${index}, -1)" aria-label="${t('Decrease')}" class="w-7 h-7 bg-black/10 text-sm font-bold rounded flex items-center justify-center hover:bg-black/20">-</button>
                         <span class="text-xs font-bold w-6 text-center">${item.qty}</span>
-                        <button onclick="changeQty(${index}, 1)" aria-label="Tambah" class="w-7 h-7 bg-black/10 text-sm font-bold rounded flex items-center justify-center hover:bg-black/20 ${item.qty >= item.stock ? 'opacity-40' : ''}">+</button>
+                        <button onclick="changeQty(${index}, 1)" aria-label="${t('Increase')}" class="w-7 h-7 bg-black/10 text-sm font-bold rounded flex items-center justify-center hover:bg-black/20 ${item.qty >= item.stock ? 'opacity-40' : ''}">+</button>
                     </div>
                 </div>
                 <div class="flex flex-col items-end justify-between self-stretch shrink-0">
-                    <button onclick="removeItem(${index})" aria-label="Hapus" class="w-7 h-7 -mr-1 text-black/40 hover:text-red-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+                    <button onclick="removeItem(${index})" aria-label="${t('Remove')}" class="w-7 h-7 -mr-1 text-black/40 hover:text-red-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
                     <span class="text-xs font-bold">${rupiah.format(item.price * item.qty)}</span>
                 </div>
             </div>
@@ -205,7 +215,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function changeQty(index, delta) {
         if (!cart[index]) return;
-        if (delta > 0 && cart[index].qty >= cart[index].stock) return showToast(`Stok tersisa ${cart[index].stock}.`, 'error');
+        if (delta > 0 && cart[index].qty >= cart[index].stock) return showToast(t('Only :count left in stock.', { count: cart[index].stock }), 'error');
         cart[index].qty += delta;
         if (cart[index].qty <= 0) cart.splice(index, 1);
         updateCartUI();
@@ -237,7 +247,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     async function checkout() {
-        if (cart.length === 0) return showToast('Your bag is empty!', 'error');
+        if (cart.length === 0) return showToast(t('Your bag is empty!'), 'error');
         await flushCart();
         window.location.href = '/checkout';
     }
@@ -258,14 +268,14 @@ document.addEventListener("DOMContentLoaded", function () {
         document.getElementById('modal-title').innerText = product.name;
         document.getElementById('modal-desc').innerText = product.description || '';
         document.getElementById('modal-num').innerText = product.number || '';
-        document.getElementById('modal-stock').innerText = product.stock > 0 ? 'Stok Tersedia: ' + product.stock : 'Stok Habis';
+        document.getElementById('modal-stock').innerText = product.stock > 0 ? t('In stock: :count', { count: product.stock }) : t('Out of stock');
         document.getElementById('modal-price').innerText = rupiah.format(product.price);
         const detailLink = document.getElementById('modal-detail-link');
         if (detailLink) detailLink.href = '/product/' + product.id;
 
         const notesEl = document.getElementById('modal-notes');
         if (notesEl) {
-            const notes = [['Top', product.top_notes], ['Heart', product.heart_notes], ['Base', product.base_notes]].filter(n => n[1]);
+            const notes = [[t('Top'), product.top_notes], [t('Heart'), product.heart_notes], [t('Base'), product.base_notes]].filter(n => n[1]);
             notesEl.innerHTML = notes.map(([label, value]) => `<div class="flex gap-3 text-xs"><span class="w-12 shrink-0 font-bold uppercase tracking-widest text-[10px] text-black/40 pt-0.5">${label}</span><span class="text-black/70">${escapeHtml(value)}</span></div>`).join('');
             notesEl.classList.toggle('hidden', notes.length === 0);
         }
@@ -273,7 +283,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const modalBtn = document.getElementById('modal-add-btn');
         modalBtn.onclick = function () { addToCart(product, 1); closeModal(); };
         modalBtn.disabled = product.stock <= 0;
-        modalBtn.innerText = product.stock > 0 ? 'Add to Shopping Bag' : 'Out of Stock';
+        modalBtn.innerText = product.stock > 0 ? t('Add to Shopping Bag') : t('Out of Stock');
         modalBtn.classList.toggle('bg-gray-400', product.stock <= 0);
         modalBtn.classList.toggle('cursor-not-allowed', product.stock <= 0);
 
@@ -332,12 +342,12 @@ document.addEventListener("DOMContentLoaded", function () {
             const rating = this.querySelector('input[name="rating"]');
             if (!rating || !rating.value) {
                 e.preventDefault();
-                showToast('Silakan pilih rating bintang terlebih dahulu!', 'error');
+                showToast(t('Please select a star rating first!'), 'error');
                 return;
             }
             const btn = this.querySelector('button[type="submit"]');
             btn.disabled = true;
-            btn.innerText = 'Mengirim...';
+            btn.innerText = t('Sending...');
         });
     }
 
@@ -363,7 +373,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             if (!response.ok) {
                 if (response.status === 401 || response.status === 419) {
-                    showToast('Silakan login untuk menyimpan favorit.', 'error');
+                    showToast(t('Please log in to save favorites.'), 'error');
                     setTimeout(() => { window.location.href = '/login'; }, 1200);
                     return;
                 }
@@ -376,15 +386,15 @@ document.addEventListener("DOMContentLoaded", function () {
             if (data.status === 'added') {
                 icon.classList.remove('fa-regular', 'text-gray-400');
                 icon.classList.add('fa-solid', 'text-red-500');
-                showToast('Ditambahkan ke favorit!');
+                showToast(t('Added to favorites!'));
             } else {
                 icon.classList.remove('fa-solid', 'text-red-500');
                 icon.classList.add('fa-regular', 'text-gray-400');
-                showToast('Dihapus dari favorit.', 'info');
+                showToast(t('Removed from favorites.'), 'info');
             }
         } catch (error) {
             console.error('Error:', error);
-            showToast('Gagal memproses favorit. Coba lagi.', 'error');
+            showToast(t('Could not update favorites. Please try again.'), 'error');
         }
     };
 
@@ -393,7 +403,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // ==========================================
     const titleEl = document.getElementById("typewriter-hero-title");
     if (titleEl) {
-        const lines = ["THE", "ESSENCE", "OF", "PRESENCE."];
+        const lines = [t("THE"), t("ESSENCE"), t("OF"), t("PRESENCE.")];
         lines.forEach((txt) => {
             const div = document.createElement("div");
             div.classList.add("tw-line");
@@ -404,7 +414,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const heroTextEl = document.getElementById("typewriter-hero");
     if (heroTextEl) {
-        const text = "BRINGING CLARITY AND CONNECTION BACK TO YOUR EVERYDAY RITUAL.";
+        const text = t("BRINGING CLARITY AND CONNECTION BACK TO YOUR EVERYDAY RITUAL.");
         let index = 0;
         heroTextEl.innerText = "";
         heroTextEl.classList.add("typing-active");
@@ -456,7 +466,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const shopTextEl = document.getElementById("typewriter-text");
     if (shopTextEl) {
-        const text = "ALL PRODUCTS";
+        const text = t("ALL PRODUCTS");
         let index = 0;
         shopTextEl.innerText = "";
         function typeShopText() {
@@ -471,7 +481,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const essencesTitle = document.getElementById("essences-title");
     if (essencesTitle) {
-        const text = "ESSENCES";
+        const text = t("ESSENCES");
         essencesTitle.innerHTML = "";
         text.split("").forEach((char, index) => {
             const span = document.createElement("span");
@@ -484,7 +494,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const journalTitle = document.getElementById("journal-title");
     if (journalTitle) {
-        const text = "JOURNAL";
+        const text = t("JOURNAL");
         journalTitle.innerHTML = "";
         text.split("").forEach((char, index) => {
             const span = document.createElement("span");

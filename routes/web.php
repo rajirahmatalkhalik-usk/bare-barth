@@ -16,6 +16,13 @@ use Illuminate\Support\Facades\Route;
 // ROUTE PUBLIC (Bisa diakses tanpa login)
 // ==========================================
 
+// Ganti bahasa (en = English, id = Bahasa Indonesia)
+Route::get('/lang/{locale}', function (string $locale) {
+    abort_unless(array_key_exists($locale, \App\Http\Middleware\SetLocale::SUPPORTED), 404);
+    session(['locale' => $locale]);
+    return redirect()->back(fallback: route('home'));
+})->name('lang.switch');
+
 // Halaman Utama & Katalog
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/shop', [HomeController::class, 'shop'])->name('shop');
@@ -37,7 +44,7 @@ Route::get('/api/products/{id}/reviews', function ($id) {
         'average' => $reviews->avg('rating') ?? 0,
         'total' => $reviews->count(),
         'reviews' => $reviews->map(function($r) {
-            return ['name' => $r->user->name ?? 'Anonim', 'rating' => $r->rating, 'comment' => $r->comment, 'date' => $r->created_at->format('d M Y')];
+            return ['name' => $r->user->name ?? __('Anonymous'), 'rating' => $r->rating, 'comment' => $r->comment, 'date' => $r->created_at->translatedFormat('d M Y')];
         })
     ]);
 });

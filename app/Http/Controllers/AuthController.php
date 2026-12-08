@@ -34,7 +34,7 @@ class AuthController extends Controller
             return redirect()->intended('/');
         }
 
-        return back()->with('error', 'Email atau password salah');
+        return back()->with('error', __('Incorrect email or password.'));
     }
 
     public function showRegister()

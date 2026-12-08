@@ -26,11 +26,11 @@ class Voucher extends Model
      */
     public function validationError(int $subtotal): ?string
     {
-        if (! $this->is_active) return 'Voucher sudah tidak aktif.';
-        if ($this->expires_at && $this->expires_at->isPast()) return 'Voucher sudah kedaluwarsa.';
-        if ($this->usage_limit !== null && $this->used_count >= $this->usage_limit) return 'Kuota voucher sudah habis.';
+        if (! $this->is_active) return __('This voucher is no longer active.');
+        if ($this->expires_at && $this->expires_at->isPast()) return __('This voucher has expired.');
+        if ($this->usage_limit !== null && $this->used_count >= $this->usage_limit) return __('This voucher has been fully redeemed.');
         if ($subtotal < $this->min_purchase) {
-            return 'Minimal belanja Rp ' . number_format($this->min_purchase, 0, ',', '.') . ' untuk voucher ini.';
+            return __('A minimum purchase of Rp :amount is required for this voucher.', ['amount' => number_format($this->min_purchase, 0, ',', '.')]);
         }
         return null;
     }

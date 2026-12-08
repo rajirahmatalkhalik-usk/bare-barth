@@ -12,7 +12,7 @@ class IsAdmin
     {
         // Jika yang login BUKAN admin, tendang ke halaman home
         if (!auth()->check() || auth()->user()->role !== 'admin') {
-            return redirect()->route('home')->with('error', 'Anda tidak memiliki akses Admin.');
+            return redirect()->route('home')->with('error', __('You do not have Admin access.'));
         }
 
         return $next($request);

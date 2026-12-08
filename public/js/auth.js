@@ -4,12 +4,15 @@
 
 document.addEventListener("DOMContentLoaded", function () {
 
+    // Terjemahan dari partials/js-i18n (kunci = teks English)
+    const t = key => (window.BB_I18N && window.BB_I18N[key]) || key;
+
     // ==========================================
     // 1. TYPEWRITER UNTUK JUDUL LOGIN
     // ==========================================
     const loginTitle = document.getElementById("login-title");
     if (loginTitle) {
-        const text = "THE\nESSENCE\nOF\nPRESENCE.";
+        const text = [t("THE"), t("ESSENCE"), t("OF"), t("PRESENCE.")].join("\n");
         let index = 0;
 
         function typeWriter() {
@@ -33,7 +36,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // ==========================================
     const registerTitle = document.getElementById("register-title");
     if (registerTitle) {
-        const lines = ["JOIN", "THE", "RITUAL."];
+        const lines = [t("JOIN"), t("THE"), t("RITUAL.")];
 
         lines.forEach((line, lineIndex) => {
             const lineDiv = document.createElement("div");
