@@ -1,5 +1,5 @@
 # ============================================================
-# BARE BARTH — image produksi untuk Render (PHP 8.3 + Apache)
+# BARE BARTH — image produksi (Railway / Render / Koyeb) (PHP 8.3 + Apache)
 # Tidak perlu Node/Vite: CSS & JS sudah statis di public/ (Tailwind via CDN)
 # ============================================================
 FROM php:8.3-apache
@@ -38,5 +38,8 @@ RUN composer dump-autoload --optimize --no-dev \
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
-EXPOSE 10000
+# Log Laravel ke stdout/stderr agar terlihat di dashboard hosting
+ENV LOG_CHANNEL=stderr
+
+EXPOSE 8080
 ENTRYPOINT ["entrypoint.sh"]
