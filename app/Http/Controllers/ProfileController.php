@@ -25,7 +25,9 @@ class ProfileController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email,' . Auth::id(),
             'phone' => 'nullable|string|max:20',
-            'address' => 'nullable|string',
+            'street_address' => 'nullable|string|max:255',
+            'city' => 'nullable|string|max:100',
+            'postal_code' => 'nullable|string|max:10',
         ]);
 
         // 2. Update Data User
@@ -34,7 +36,9 @@ class ProfileController extends Controller
             'name' => $request->name,
             'email' => $request->email,
             'phone' => $request->phone,
-            'address' => $request->address,
+            'full_address' => $request->street_address,
+            'city' => $request->city,
+            'postal_code' => $request->postal_code,
         ]);
 
         // 3. Update Password (Jika diisi)
@@ -54,15 +58,28 @@ class ProfileController extends Controller
     // Menampilkan daftar semua pesanan pembeli
     public function orders()
     {
-        $orders = Order::where('user_id', Auth::id())->latest()->get();
+        $orders = Order::where('user_id', Auth::id())->withCount('items')->with('items')->latest()->get();
         return view('profile.orders', compact('orders'));
     }
 
     // Menampilkan detail satu pesanan (Tempat form Upload Bukti)
     public function orderDetail($id)
     {
-        $order = Order::where('user_id', Auth::id())->with('user')->findOrFail($id);
+        $order = Order::where('user_id', Auth::id())->with(['user', 'items.product'])->findOrFail($id);
         return view('profile.order-detail', compact('order'));
+    }
+
+    // Membatalkan pesanan yang belum dibayar (stok dikembalikan)
+    public function cancelOrder($id)
+    {
+        $order = Order::where('user_id', Auth::id())->findOrFail($id);
+
+        if ($order->status !== 'pending') {
+            return back()->with('error', 'Hanya pesanan yang menunggu pembayaran yang bisa dibatalkan.');
+        }
+
+        $order->transitionTo('failed');
+        return back()->with('success', 'Pesanan #' . $order->id . ' telah dibatalkan.');
     }
 
     // Menandai pesanan selesai

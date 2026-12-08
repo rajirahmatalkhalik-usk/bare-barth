@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\User;
+use App\Support\UserCart;
 
 class AuthController extends Controller
 {
@@ -27,7 +28,10 @@ class AuthController extends Controller
                 return redirect()->route('admin.dashboard');
             }
 
-            return redirect('/');
+            $this->mergeGuestCart($request);
+
+            // Kembali ke halaman yang dituju sebelum diminta login (mis. checkout)
+            return redirect()->intended('/');
         }
 
         return back()->with('error', 'Email atau password salah');
@@ -54,7 +58,19 @@ class AuthController extends Controller
         ]);
 
         Auth::login($user);
-        return redirect('/');
+        $request->session()->regenerate();
+        $this->mergeGuestCart($request);
+
+        return redirect()->intended('/');
+    }
+
+    /** Pindahkan isi keranjang tamu (dari browser) ke keranjang akun yang baru login. */
+    private function mergeGuestCart(Request $request): void
+    {
+        $items = json_decode((string) $request->input('guest_cart'), true);
+        if (is_array($items) && $items) {
+            UserCart::merge(Auth::user(), $items);
+        }
     }
 
     public function logout(Request $request)

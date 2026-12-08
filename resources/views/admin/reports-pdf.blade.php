@@ -131,7 +131,7 @@
                 <td>{{ $order->created_at->format('d M Y, H:i') }}</td>
                 <td>#{{ $order->id }}</td>
                 <td>{{ $order->user->name ?? 'User Dihapus' }}</td>
-                <td style="text-align: right;">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
+                <td style="text-align: right;">Rp {{ number_format($order->total_price, 0, ',', '.') }}</td>
             </tr>
             @empty
             <tr>

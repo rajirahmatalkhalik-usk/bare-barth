@@ -2,10 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Order;
 use App\Models\Product;
+use App\Support\CartPricing;
+use App\Support\Shipping;
+use App\Support\UserCart;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Midtrans\Config;
 use Midtrans\Snap;
@@ -14,105 +19,179 @@ class CheckoutController extends Controller
 {
     public function __construct()
     {
-        Config::$serverKey = env('MIDTRANS_SERVER_KEY');
-        Config::$isProduction = env('MIDTRANS_IS_PRODUCTION', false);
+        Config::$serverKey = config('midtrans.server_key');
+        Config::$isProduction = (bool) config('midtrans.is_production');
         Config::$isSanitized = true;
         Config::$is3ds = true;
     }
 
     public function index(Request $request)
     {
+        // "Beli Sekarang" melewati keranjang: produk + jumlah dari URL
         $directItem = null;
-        if ($request->has('product_id')) {
+        if ($request->filled('product_id')) {
             $product = Product::find($request->product_id);
             if ($product) {
                 $directItem = [
-                    'id' => $product->id,
+                    'product_id' => $product->id,
                     'name' => $product->name,
                     'price' => $product->price,
-                    'qty' => 1,
+                    'stock' => $product->stock,
                     'theme' => $product->theme,
+                    'qty' => max(1, min((int) $request->input('qty', 1), max(1, $product->stock))),
                 ];
             }
         }
-        return view('checkout.index', compact('directItem'));
+
+        return view('checkout.index', [
+            'directItem' => $directItem,
+            'cartItems' => UserCart::items(Auth::user()),
+            'user' => Auth::user(),
+            'shipping' => Shipping::config(),
+        ]);
     }
 
-    public function directCheckout($id)
+    public function directCheckout(Request $request, $id)
     {
-        return redirect()->route('checkout', ['product_id' => $id]);
+        return redirect()->route('checkout', ['product_id' => $id, 'qty' => $request->input('qty', 1)]);
+    }
+
+    /** AJAX: hitung ulang ringkasan (validasi stok & voucher) tanpa membuat pesanan. */
+    public function quote(Request $request)
+    {
+        $request->validate([
+            'items' => 'required|array',
+            'city' => 'nullable|string|max:100',
+            'courier' => 'nullable|string',
+            'voucher_code' => 'nullable|string|max:50',
+        ]);
+
+        $cart = CartPricing::lines($request->input('items', []));
+        $voucher = CartPricing::voucher($request->voucher_code, $cart['subtotal']);
+        $afterDiscount = $cart['subtotal'] - $voucher['discount'];
+        $shippingCost = $request->filled('city') && $request->filled('courier')
+            ? Shipping::cost($request->city, $request->courier, $afterDiscount)
+            : null;
+
+        return response()->json([
+            'items' => array_map(fn ($line) => [
+                'id' => $line['product']->id,
+                'title' => $line['product']->name,
+                'number' => $line['product']->number,
+                'price' => (int) $line['product']->price,
+                'stock' => (int) $line['product']->stock,
+                'theme' => $line['product']->theme,
+                'qty' => $line['qty'],
+            ], $cart['lines']),
+            'subtotal' => $cart['subtotal'],
+            'discount' => $voucher['discount'],
+            'voucher' => $voucher['voucher'] ? [
+                'code' => $voucher['voucher']->code,
+                'label' => $voucher['voucher']->label(),
+            ] : null,
+            'free_shipping' => Shipping::isFree($afterDiscount),
+            'shipping_cost' => $shippingCost,
+            'total' => $afterDiscount + (int) $shippingCost,
+        ]);
     }
 
     public function process(Request $request)
     {
-        $fullAddress = $request->street_address . ', ' . $request->city . ' ' . $request->postal_code;
-
-        $order = Order::create([
-            'user_id' => Auth::id(),
-            'total' => $request->total,
-            'total_price' => $request->total,
-            'status' => 'pending',
-            'shipping_address' => $fullAddress,
-            'shipping' => $request->shipping,
+        $data = $request->validate([
+            'items' => 'required|array|min:1',
+            'items.*.product_id' => 'required|integer',
+            'items.*.qty' => 'required|integer|min:1|max:99',
+            'name' => 'required|string|max:100',
+            'phone' => 'required|string|max:20',
+            'street_address' => 'required|string|max:255',
+            'city' => 'required|string|max:100',
+            'postal_code' => 'required|string|max:10',
+            'courier' => 'required|string|in:' . implode(',', array_keys(Shipping::COURIERS)),
+            'voucher_code' => 'nullable|string|max:50',
+            'notes' => 'nullable|string|max:500',
         ]);
 
-        $params = [
-            'transaction_details' => [
-                'order_id' => 'ORDER-' . $order->id . '-' . time(),
-                'gross_amount' => $order->total,
-            ],
-            'customer_details' => [
-                'first_name' => Auth::user()->name,
-                'email' => Auth::user()->email,
-            ],
-        ];
+        $order = DB::transaction(function () use ($data) {
+            $cart = CartPricing::lines($data['items'], lock: true);
+            $voucher = CartPricing::voucher($data['voucher_code'] ?? null, $cart['subtotal'], lock: true);
+            $afterDiscount = $cart['subtotal'] - $voucher['discount'];
+            $shippingCost = Shipping::cost($data['city'], $data['courier'], $afterDiscount);
+            $courier = Shipping::COURIERS[$data['courier']];
 
-        try {
-            $snapToken = Snap::getSnapToken($params);
-            $order->update(['snap_token' => $snapToken]);
-
-            $productId = $request->input('product_id');
-
-            return redirect()->route('checkout.payment', [
-                'id' => $order->id,
-                'product_id' => $productId
+            $order = Order::create([
+                'user_id' => Auth::id(),
+                'recipient_name' => $data['name'],
+                'phone' => $data['phone'],
+                'subtotal' => $cart['subtotal'],
+                'discount' => $voucher['discount'],
+                'voucher_code' => $voucher['voucher']?->code,
+                'shipping_cost' => $shippingCost,
+                'total_price' => $afterDiscount + $shippingCost,
+                'status' => 'pending',
+                'shipping_address' => "{$data['street_address']}, {$data['city']} {$data['postal_code']}",
+                'courier' => $data['courier'],
+                'shipping' => "{$courier['name']} - {$courier['eta']}",
+                'notes' => $data['notes'] ?? null,
             ]);
 
-        } catch (\Exception $e) {
-            return back()->with('error', 'Gagal memproses pembayaran: ' . $e->getMessage());
-        }
-    }
-
-    public function payment($id, Request $request)
-    {
-        $order = Order::findOrFail($id);
-        $items = [];
-
-        if ($request->has('product_id') && $request->product_id != null) {
-            $product = Product::find($request->product_id);
-            if ($product) {
-                $items = [
-                    [
-                        'id' => $product->id,
-                        'name' => $product->name,
-                        'price' => $product->price,
-                        'qty' => 1,
-                        'theme' => $product->theme,
-                    ]
-                ];
+            foreach ($cart['lines'] as $line) {
+                $product = $line['product'];
+                $order->items()->create([
+                    'product_id' => $product->id,
+                    'product_name' => $product->name,
+                    'product_number' => $product->number,
+                    'product_theme' => $product->theme,
+                    'price' => $product->price,
+                    'qty' => $line['qty'],
+                    'subtotal' => $line['subtotal'],
+                ]);
+                $product->decrement('stock', $line['qty']);
             }
-        } else {
-            $items = session('checkout_items', []);
+
+            $voucher['voucher']?->increment('used_count');
+
+            return $order;
+        });
+
+        // Simpan alamat terakhir ke profil supaya checkout berikutnya lebih cepat
+        Auth::user()->forceFill([
+            'phone' => Auth::user()->phone ?: $data['phone'],
+            'full_address' => $data['street_address'],
+            'city' => $data['city'],
+            'postal_code' => $data['postal_code'],
+        ])->save();
+
+        // Keluarkan produk yang sudah dipesan dari keranjang akun (hanya bila checkout dari keranjang)
+        if ($request->boolean('from_cart')) {
+            UserCart::removeProducts(Auth::user(), $order->items()->pluck('product_id')->filter()->all());
         }
 
-        return view('checkout.payment', compact('order', 'items'));
+        try {
+            $order->update(['snap_token' => Snap::getSnapToken($this->snapParams($order))]);
+        } catch (\Throwable $e) {
+            Log::warning('Midtrans Snap gagal untuk order #' . $order->id . ': ' . $e->getMessage());
+            return redirect()->route('user.order.detail', $order->id)
+                ->with('error', 'Pesanan dibuat, tetapi pembayaran online sedang tidak tersedia. Silakan transfer manual dan unggah bukti pembayaran.');
+        }
+
+        return redirect()->route('checkout.payment', $order->id);
     }
 
-    // METHOD UNTUK HALAMAN SUKSES
+    public function payment($id)
+    {
+        $order = $this->ownedOrder($id)->load('items');
+
+        if ($order->status !== 'pending' || ! $order->snap_token) {
+            return redirect()->route('user.order.detail', $order->id);
+        }
+
+        return view('checkout.payment', compact('order'));
+    }
+
     public function success($id)
     {
-        $order = Order::findOrFail($id);
-        return view('checkout.success', ['order_id' => $order->id]);
+        $order = $this->ownedOrder($id);
+        return view('checkout.success', ['order_id' => $order->id, 'order' => $order]);
     }
 
     public function uploadProof(Request $request, $id)
@@ -121,19 +200,55 @@ class CheckoutController extends Controller
             'payment_proof' => 'required|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
-        $order = Order::findOrFail($id);
-
-        if ($request->hasFile('payment_proof')) {
-            if ($order->payment_proof) {
-                Storage::disk('public')->delete($order->payment_proof);
-            }
-            $path = $request->file('payment_proof')->store('payment_proofs', 'public');
-            $order->update([
-                'payment_proof' => $path,
-                'status' => 'pending'
-            ]);
+        $order = $this->ownedOrder($id);
+        if ($order->status !== 'pending') {
+            return back()->with('error', 'Bukti pembayaran hanya bisa diunggah untuk pesanan yang menunggu pembayaran.');
         }
 
-        return back()->with('success', 'Bukti pembayaran berhasil diunggah!');
+        if ($order->payment_proof) {
+            Storage::disk('public')->delete($order->payment_proof);
+        }
+        $order->update([
+            'payment_proof' => $request->file('payment_proof')->store('payment_proofs', 'public'),
+        ]);
+
+        return back()->with('success', 'Bukti pembayaran berhasil diunggah! Admin akan segera memverifikasi.');
+    }
+
+    private function ownedOrder($id): Order
+    {
+        return Order::where('user_id', Auth::id())->findOrFail($id);
+    }
+
+    private function snapParams(Order $order): array
+    {
+        $order->loadMissing('items');
+
+        $items = $order->items->map(fn ($item) => [
+            'id' => 'P' . $item->product_id,
+            'price' => $item->price,
+            'quantity' => $item->qty,
+            'name' => mb_substr($item->product_name, 0, 50),
+        ])->all();
+
+        if ($order->shipping_cost > 0) {
+            $items[] = ['id' => 'SHIPPING', 'price' => $order->shipping_cost, 'quantity' => 1, 'name' => 'Ongkos Kirim'];
+        }
+        if ($order->discount > 0) {
+            $items[] = ['id' => 'DISCOUNT', 'price' => -$order->discount, 'quantity' => 1, 'name' => 'Voucher ' . $order->voucher_code];
+        }
+
+        return [
+            'transaction_details' => [
+                'order_id' => 'ORDER-' . $order->id . '-' . time(),
+                'gross_amount' => $order->total_price,
+            ],
+            'item_details' => $items,
+            'customer_details' => [
+                'first_name' => $order->recipient_name ?: Auth::user()->name,
+                'email' => Auth::user()->email,
+                'phone' => $order->phone,
+            ],
+        ];
     }
 }

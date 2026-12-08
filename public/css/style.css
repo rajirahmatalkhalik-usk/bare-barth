@@ -352,3 +352,27 @@ body {
     from { width: 100%; }
     to { width: 0%; }
 }
+
+/* ==========================================
+   RESPONSIVE (MOBILE)
+   ========================================== */
+@media (max-width: 640px) {
+    #toast-notification {
+        top: 76px;
+        left: 16px;
+        right: 16px;
+        transform: translateY(-150%);
+    }
+    #toast-notification.show { transform: translateY(0); }
+}
+
+html { scroll-padding-top: 80px; }
+
+/* ==========================================
+   STUDIO BACKDROP PRODUK (gaya foto produk)
+   ========================================== */
+.product-stage {
+    background:
+        radial-gradient(ellipse 80% 60% at 50% 38%, #F3F0EB 0%, rgba(243, 240, 235, 0) 70%),
+        linear-gradient(180deg, #ECE8E2 0%, #E3DFD8 72%, #D9D4CC 100%);
+}

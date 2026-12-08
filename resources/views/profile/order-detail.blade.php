@@ -1,24 +1,9 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Pesanan #{{ $order->id }} | BARE BARTH</title>
+@extends('layouts.store')
 
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%231A1A1A'/><text x='50' y='50' font-size='60' font-family='Syne, sans-serif' font-weight='800' fill='%23DDE0D8' text-anchor='middle' dominant-baseline='central'>B</text></svg>">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Syne:wght@400;500;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
-    <script>tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'], display: ['Syne', 'sans-serif'] } } } }</script>
-</head>
-<body class="font-sans antialiased bg-[#DDE0D8] text-[#1A1A1A] overflow-x-hidden">
+@section('title', 'Pesanan #' . $order->id)
 
-    @include('partials.navbar')
-
-    <main class="flex-1 max-w-5xl mx-auto w-full px-4 md:px-12 py-16">
+@section('content')
+    <div class="max-w-5xl mx-auto w-full px-4 sm:px-6 md:px-12 py-10 md:py-16">
 
         <!-- Header Pesanan -->
         <div class="flex flex-col md:flex-row md:items-center justify-between border-b border-black/10 pb-6 mb-8 gap-4" data-aos="fade-up">
@@ -26,7 +11,7 @@
                 <a href="{{ route('user.orders') }}" class="text-[10px] uppercase tracking-widest font-bold text-gray-500 hover:text-black mb-3 inline-block transition">
                     <i class="fa-solid fa-arrow-left mr-2"></i> Kembali ke Daftar Pesanan
                 </a>
-                <h1 class="text-3xl md:text-4xl font-extrabold uppercase tracking-tight" style="font-family: Syne;">Pesanan #{{ $order->id }}</h1>
+                <h1 class="text-2xl sm:text-3xl md:text-4xl font-extrabold uppercase tracking-tight font-display">Pesanan #{{ $order->id }}</h1>
             </div>
 
             <!-- Status Badge Global -->
@@ -43,6 +28,10 @@
                     <span class="bg-blue-100 text-blue-700 px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest border border-blue-200 inline-flex items-center gap-2">
                         <i class="fa-solid fa-truck"></i> Sedang Dikirim
                     </span>
+                @elseif($order->status == 'failed')
+                    <span class="bg-red-100 text-red-700 px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest border border-red-200 inline-flex items-center gap-2">
+                        <i class="fa-solid fa-ban"></i> Dibatalkan
+                    </span>
                 @elseif($order->status == 'completed')
                     <span class="bg-gray-100 text-gray-700 px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest border border-gray-200 inline-flex items-center gap-2">
                         <i class="fa-solid fa-box-open"></i> Selesai
@@ -51,13 +40,41 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 items-start">
 
             <!-- KOLOM KIRI: TIMELINE PROGRES & ALAMAT -->
-            <div class="md:col-span-2 space-y-6">
+            <div class="lg:col-span-2 space-y-6">
+
+                <!-- CARD: PRODUK -->
+                <div class="bg-white p-5 md:p-8 rounded-xl shadow-sm border border-black/5" data-aos="fade-up">
+                    <h2 class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-4 border-b pb-3">Produk ({{ $order->items->sum('qty') }})</h2>
+                    <div class="divide-y divide-gray-100">
+                        @forelse($order->items as $item)
+                            <div class="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
+                                <div class="w-14 h-16 product-stage rounded-lg flex items-center justify-center shrink-0 overflow-hidden [&_svg]:w-12 [&_svg]:h-14">
+                                    @include('partials.bottle', ['theme' => $item->product_theme ?? 'sage'])
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    @if($item->product_id)
+                                        <a href="{{ route('product.detail', $item->product_id) }}" class="font-bold text-sm hover:underline">{{ $item->product_name }}</a>
+                                    @else
+                                        <p class="font-bold text-sm">{{ $item->product_name }}</p>
+                                    @endif
+                                    <p class="text-xs text-gray-500">{{ $item->qty }} x Rp {{ number_format($item->price, 0, ',', '.') }}</p>
+                                    @if($order->status === 'completed' && $item->product_id)
+                                        <a href="{{ route('product.detail', $item->product_id) }}#reviews" class="text-[10px] uppercase tracking-widest font-bold underline mt-1 inline-block">Beri Ulasan</a>
+                                    @endif
+                                </div>
+                                <p class="font-bold text-sm whitespace-nowrap">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</p>
+                            </div>
+                        @empty
+                            <p class="text-sm text-gray-500">Rincian produk tidak tersedia untuk pesanan lama.</p>
+                        @endforelse
+                    </div>
+                </div>
 
                 <!-- CARD: PROGRES PESANAN -->
-                <div class="bg-white p-6 md:p-8 rounded-xl shadow-sm border border-black/5" data-aos="fade-up" data-aos-delay="100">
+                <div class="bg-white p-5 md:p-8 rounded-xl shadow-sm border border-black/5" data-aos="fade-up" data-aos-delay="100">
                     <h2 class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-6 border-b pb-3">Status Pemesanan</h2>
 
                     <!-- TIMELINE CONTAINER -->
@@ -133,18 +150,22 @@
                 </div>
 
                 <!-- CARD: ALAMAT PENGIRIMAN -->
-                <div class="bg-white p-6 md:p-8 rounded-xl shadow-sm border border-black/5" data-aos="fade-up" data-aos-delay="200">
+                <div class="bg-white p-5 md:p-8 rounded-xl shadow-sm border border-black/5" data-aos="fade-up" data-aos-delay="200">
                     <h2 class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-4 border-b pb-2">Detail Pengiriman</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
                         <div>
                             <p class="text-xs text-gray-500 mb-1">Penerima</p>
-                            <p class="font-bold text-sm">{{ $order->user->name ?? Auth::user()->name }}</p>
+                            <p class="font-bold text-sm">{{ $order->recipient_name ?? $order->user->name ?? Auth::user()->name }}</p>
+                            @if($order->phone)<p class="text-xs text-gray-600">{{ $order->phone }}</p>@endif
                             <p class="text-xs text-gray-600 mt-2 leading-relaxed">{{ $order->shipping_address }}</p>
                         </div>
                         <div>
                             <p class="text-xs text-gray-500 mb-1">Metode Pengiriman</p>
                             <p class="font-bold text-sm">{{ $order->shipping }}</p>
                             <p class="text-xs text-gray-600 mt-2">Estimasi sesuai ekspedisi.</p>
+                            @if($order->notes)
+                                <p class="text-xs text-gray-500 mt-3"><span class="font-bold">Catatan:</span> {{ $order->notes }}</p>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -152,30 +173,36 @@
             </div>
 
             <!-- KOLOM KANAN: RINCIAN BIAYA & AKSI -->
-            <div class="md:col-span-1 space-y-6">
+            <div class="lg:col-span-1 space-y-6">
 
                 <!-- RINCIAN BIAYA -->
-                <div class="bg-white p-6 md:p-8 rounded-xl shadow-sm border border-black/5" data-aos="fade-up" data-aos-delay="300">
+                <div class="bg-white p-5 md:p-8 rounded-xl shadow-sm border border-black/5" data-aos="fade-up" data-aos-delay="300">
                     <h2 class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-4 border-b pb-2">Ringkasan</h2>
                     <div class="space-y-3 text-sm">
                         <div class="flex justify-between text-gray-600">
                             <span>Subtotal Produk</span>
-                            <span>Rp {{ number_format(($order->total ?? 0) - 15000, 0, ',', '.') }}</span>
+                            <span>Rp {{ number_format($order->subtotal ?: $order->items->sum('subtotal'), 0, ',', '.') }}</span>
                         </div>
+                        @if($order->discount)
+                            <div class="flex justify-between text-green-700">
+                                <span>Voucher {{ $order->voucher_code }}</span>
+                                <span>- Rp {{ number_format($order->discount, 0, ',', '.') }}</span>
+                            </div>
+                        @endif
                         <div class="flex justify-between text-gray-600">
                             <span>Ongkos Kirim</span>
-                            <span>Rp 15.000</span>
+                            <span>{{ $order->shipping_cost ? 'Rp ' . number_format($order->shipping_cost, 0, ',', '.') : 'GRATIS' }}</span>
                         </div>
                         <div class="flex justify-between font-bold text-lg pt-3 border-t border-black/10 mt-2 text-black">
                             <span>Total</span>
-                            <span>Rp {{ number_format($order->total ?? 0, 0, ',', '.') }}</span>
+                            <span>Rp {{ number_format($order->total_price ?? 0, 0, ',', '.') }}</span>
                         </div>
                     </div>
                 </div>
 
                 <!-- AKSI & BUKTI -->
                 @if($order->status == 'pending')
-                <div class="bg-white p-6 md:p-8 rounded-xl shadow-sm border border-black/5" data-aos="fade-up" data-aos-delay="400">
+                <div class="bg-white p-5 md:p-8 rounded-xl shadow-sm border border-black/5" data-aos="fade-up" data-aos-delay="400">
                     <h2 class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-4 border-b pb-2">Pembayaran</h2>
 
                     @if($order->snap_token)
@@ -189,14 +216,28 @@
                         <form action="{{ route('user.order.upload-proof', $order->id) }}" method="POST" enctype="multipart/form-data" class="flex flex-col gap-2">
                             @csrf
                             <input type="file" name="payment_proof" required accept="image/*" class="block w-full text-[10px] text-gray-500 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-[10px] file:font-bold file:bg-black file:text-white hover:file:bg-gray-800 cursor-pointer bg-white border border-gray-300 rounded p-1">
-                            <button type="submit" class="bg-gray-200 text-black px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-widest hover:bg-gray-300 transition">Unggah</button>
+                            <button type="submit" class="bg-gray-200 text-black px-3 py-2.5 rounded text-[10px] font-bold uppercase tracking-widest hover:bg-gray-300 transition">Unggah</button>
                         </form>
                     </div>
                 </div>
                 @endif
 
+                @if($order->status == 'pending')
+                    <form action="{{ route('user.order.cancel', $order->id) }}" method="POST" onsubmit="return confirm('Batalkan pesanan ini? Stok akan dikembalikan.');">
+                        @csrf
+                        <button type="submit" class="w-full border border-red-300 text-red-600 py-3 rounded-lg text-[10px] uppercase tracking-widest font-bold hover:bg-red-50 transition">Batalkan Pesanan</button>
+                    </form>
+                @endif
+
+                @if($order->status == 'shipped')
+                    <form action="{{ route('user.order.complete', $order->id) }}" method="POST" onsubmit="return confirm('Konfirmasi bahwa pesanan sudah Anda terima?');">
+                        @csrf
+                        <button type="submit" class="w-full bg-black text-white py-4 rounded-lg text-[10px] uppercase tracking-widest font-bold hover:bg-gray-800 transition"><i class="fa-solid fa-box-open mr-1"></i> Pesanan Sudah Diterima</button>
+                    </form>
+                @endif
+
                 @if($order->payment_proof)
-                <div class="bg-white p-6 md:p-8 rounded-xl shadow-sm border border-black/5" data-aos="fade-up" data-aos-delay="400">
+                <div class="bg-white p-5 md:p-8 rounded-xl shadow-sm border border-black/5" data-aos="fade-up" data-aos-delay="400">
                     <h2 class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-4 border-b pb-2">Bukti Transfer</h2>
                     <img src="{{ asset('storage/'.$order->payment_proof) }}" alt="Bukti Transfer" class="w-full rounded-lg border border-gray-200 shadow-sm">
                 </div>
@@ -204,13 +245,5 @@
 
             </div>
         </div>
-    </main>
-
-    @include('partials.footer')
-    @include('partials.logout-modal')
-
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-    <script>AOS.init({ duration: 1000, once: true, offset: 50 });</script>
-    <script src="{{ asset('js/script.js') }}"></script>
-</body>
-</html>
+    </div>
+@endsection

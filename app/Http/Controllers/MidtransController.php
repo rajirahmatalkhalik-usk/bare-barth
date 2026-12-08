@@ -9,12 +9,12 @@ class MidtransController extends Controller
 {
     public function callback(Request $request)
     {
-        $serverKey = env('MIDTRANS_SERVER_KEY');
+        $serverKey = config('midtrans.server_key');
 
         // Validasi Keamanan (Pastikan request benar-benar dari Midtrans)
         $hashed = hash("sha512", $request->order_id.$request->status_code.$request->gross_amount.$serverKey);
 
-        if ($hashed == $request->signature_key) {
+        if (hash_equals($hashed, (string) $request->signature_key)) {
             // Cari order berdasarkan order_id dari Midtrans (ORDER-9-123456)
             // Kita pecah string untuk mengambil ID aslinya (9)
             $orderIdParts = explode('-', $request->order_id);
@@ -25,14 +25,18 @@ class MidtransController extends Controller
 
                 if($order) {
                     // Jika pembayaran sukses
-                    if($request->transaction_status == 'capture' || $request->transaction_status == 'settlement') {
+                    if ($order->status === 'failed') {
+                        // Pesanan sudah dibatalkan & stok dikembalikan: abaikan notifikasi lanjutan
+                    }
+                    elseif(in_array($request->transaction_status, ['capture', 'settlement']) && $order->status === 'pending') {
+                        // Hanya naikkan status dari pending (notifikasi ganda tidak menurunkan status "shipped"/"completed")
                         $order->update(['status' => 'success']);
                     }
                     // Jika pending atau gagal
-                    elseif($request->transaction_status == 'pending') {
-                        $order->update(['status' => 'pending']);
-                    } elseif(in_array($request->transaction_status, ['deny', 'expire', 'cancel'])) {
-                        $order->update(['status' => 'failed']);
+                    elseif($request->transaction_status == 'pending' && $order->status === 'pending') {
+                        // tetap menunggu pembayaran
+                    } elseif(in_array($request->transaction_status, ['deny', 'expire', 'cancel']) && $order->status === 'pending') {
+                        $order->transitionTo('failed');
                     }
                 }
             }

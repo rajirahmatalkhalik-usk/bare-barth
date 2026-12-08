@@ -17,6 +17,12 @@ class ReviewController extends Controller
             'image' => 'nullable|image|mimes:jpeg,png,jpg|max:2048', // Maks 2MB
         ]);
 
+        \App\Models\Product::findOrFail($product_id);
+
+        if (Review::where('product_id', $product_id)->where('user_id', Auth::id())->exists()) {
+            return back()->with('error', 'Anda sudah memberikan ulasan untuk produk ini.');
+        }
+
         // 2. Proses Upload Foto (Jika ada)
         $imagePath = null;
         if ($request->hasFile('image')) {

@@ -1,125 +1,227 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Shop | BARE BARTH</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%231A1A1A'/><text x='50' y='50' font-size='60' font-family='Syne, sans-serif' font-weight='800' fill='%23DDE0D8' text-anchor='middle' dominant-baseline='central'>B</text></svg>">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Syne:wght@400;500;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
-    <script>tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'], display: ['Syne', 'sans-serif'] } } } }</script>
+@extends('layouts.store')
+
+@section('title', 'Shop')
+
+@push('head')
     <style>
         #typewriter-text::after { content: "|"; animation: blink 0.7s infinite; margin-left: 5px; font-weight: 300; }
         @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
     </style>
-</head>
-<body class="font-sans antialiased bg-[#DDE0D8] text-[#1A1A1A] overflow-x-hidden">
-    @include('partials.navbar')
-    <header class="max-w-[1800px] mx-auto px-4 md:px-12 py-16 text-center mt-10">
-        <h1 id="typewriter-text" class="text-4xl md:text-5xl font-extrabold tracking-tighter uppercase min-h-[60px]" style="font-family: Syne;"></h1>
+@endpush
+
+@php
+    $sortOptions = [
+        'featured' => 'Rekomendasi', 'bestseller' => 'Terlaris', 'newest' => 'Terbaru',
+        'price_asc' => 'Harga Terendah', 'price_desc' => 'Harga Tertinggi', 'rating' => 'Rating Tertinggi',
+    ];
+    $priceRanges = [
+        ['label' => 'Di bawah Rp 1 jt', 'min' => null, 'max' => 999999],
+        ['label' => 'Rp 1 jt – 1,5 jt', 'min' => 1000000, 'max' => 1500000],
+        ['label' => 'Di atas Rp 1,5 jt', 'min' => 1500001, 'max' => null],
+    ];
+    // Hapus satu filter dari query string untuk tombol "x" pada chip
+    $without = function (string $key, $value = null) {
+        $query = request()->except(['page', $key]);
+        if ($value !== null && $key === 'family') {
+            $query['family'] = array_values(array_diff(request('family', []), [$value]));
+        }
+        if ($key === 'price') unset($query['min'], $query['max']);
+        return route('shop', $query);
+    };
+@endphp
+
+@section('content')
+    <header class="max-w-[1800px] mx-auto px-4 sm:px-6 md:px-12 pt-12 pb-8 md:pt-20 md:pb-12 text-center">
+        <h1 id="typewriter-text" class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tighter uppercase min-h-[48px] md:min-h-[60px] font-display"></h1>
         <p class="text-xs text-black/60 tracking-wider uppercase mt-4">Explore our full botanical collection</p>
-    </header>
-    <section class="max-w-[1800px] mx-auto px-4 md:px-12 pb-24">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-12">
-            @forelse($products as $product)
-            <div class="group flex flex-col justify-between border-r border-black/10 pr-0 md:pr-8 last:border-r-0" data-aos="fade-up" data-aos-delay="{{ $loop->index * 150 }}">
-                <div>
-                    <div class="flex justify-between items-center text-xs tracking-widest text-black/60 font-semibold mb-6" style="font-family: Syne;">
-                        <span>{{ $product->number }} - <span class="uppercase text-[9px]">{{ $product->gender }}</span></span>
-                        <span class="text-[10px] uppercase border border-black/20 px-2 py-0.5 rounded-full">EDP 100ML | Stok: {{ $product->stock }}</span>
-                    </div>
-                    <div class="bg-[#C5C9BE] rounded-xl p-8 mb-8 flex items-center justify-center h-[380px] relative overflow-hidden cursor-pointer product-card"
-                         onclick="openModal(this, '{{ $product->name }}', {{ $product->price }}, '{{ addslashes($product->description) }}', '{{ $product->theme }}', '{{ $product->number }}', {{ $product->stock }})">
-                        <!-- TOMBOL FAVORIT -->
-                        <button onclick="event.stopPropagation(); toggleFavorite({{ $product->id }}, this)" class="absolute top-4 right-4 z-20 w-10 h-10 bg-white/80 backdrop-blur rounded-full flex items-center justify-center text-gray-400 hover:text-red-500 hover:scale-110 transition shadow-sm">
-                            <i class="fa-regular fa-heart text-lg"></i>
-                        </button>
 
-                        @include('partials.bottle', ['theme' => $product->theme])
-                        <div class="absolute inset-0 bg-black/10 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <span class="bg-white text-black text-xs tracking-widest px-4 py-2 uppercase font-bold shadow-lg" style="font-family: Syne;">Quick View</span>
-                        </div>
-                    </div>
-                    <div class="flex justify-between items-baseline mb-2">
-                        <h3 class="font-bold text-lg tracking-wider" style="font-family: Syne;">{{ $product->name }}</h3>
-                        <span class="font-bold text-base">Rp {{ number_format($product->price, 0, ',', '.') }}</span>
-                    </div>
-                    <div class="text-xs text-gray-500 mb-2 flex items-center space-x-1">
-                        <span class="text-yellow-500 text-sm">★</span>
-                        <span class="font-bold text-black">5.0</span>
-                        <span>(1 ulasan)</span>
-                    </div>
-                    <p class="text-xs text-black/60 leading-relaxed font-light mb-6">{{ $product->description }}</p>
-                </div>
-
-                @if($product->stock > 0)
-                    <div class="flex flex-col gap-2 mt-4">
-                        <a href="{{ route('checkout.direct', $product->id) }}" class="w-full bg-black text-white py-3 text-xs tracking-[0.2em] uppercase hover:bg-gray-800 transition duration-300 font-semibold text-center" style="font-family: Syne;">Beli Sekarang</a>
-                        <div class="flex items-center gap-2">
-                            <button onclick="addToCart('{{ $product->name }}', {{ $product->price }}, {{ $product->stock }})" class="flex-1 border border-black py-3 text-xs tracking-[0.2em] uppercase hover:bg-black hover:text-white transition duration-300 font-semibold" style="font-family: Syne;">Add to Cart</button>
-                            <a href="{{ route('product.detail', $product->id) }}" class="px-5 border border-black py-3 text-xs tracking-[0.2em] uppercase hover:bg-black hover:text-white transition duration-300 font-semibold flex items-center justify-center" style="font-family: Syne;">Detail</a>
-                        </div>
-                    </div>
+        <form action="{{ route('shop') }}" method="GET" class="max-w-xl mx-auto mt-8 flex items-center border-b border-black/30 focus-within:border-black transition">
+            @foreach(request()->except(['q', 'page']) as $key => $value)
+                @if(is_array($value))
+                    @foreach($value as $v)<input type="hidden" name="{{ $key }}[]" value="{{ $v }}">@endforeach
                 @else
-                    <div class="flex items-center gap-2 mt-4">
-                        <button disabled class="flex-1 border border-gray-400 text-gray-400 py-3 text-xs tracking-[0.2em] uppercase cursor-not-allowed bg-gray-200" style="font-family: Syne;">Out of Stock</button>
-                        <a href="{{ route('product.detail', $product->id) }}" class="px-5 border border-gray-400 text-gray-400 py-3 text-xs tracking-[0.2em] uppercase cursor-not-allowed bg-gray-200" style="font-family: Syne;">Detail</a>
-                    </div>
+                    <input type="hidden" name="{{ $key }}" value="{{ $value }}">
                 @endif
+            @endforeach
+            <i class="fa-solid fa-magnifying-glass text-black/40 text-sm"></i>
+            <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Cari nama parfum atau notes (mis. vanilla, cedar)..." class="flex-1 bg-transparent px-3 py-3 text-base sm:text-sm focus:outline-none placeholder:text-black/40">
+            <button type="submit" class="text-[10px] uppercase tracking-widest font-bold px-2 py-2 hover:opacity-60">Cari</button>
+        </form>
+    </header>
+
+    <section class="max-w-[1800px] mx-auto px-4 sm:px-6 md:px-12 pb-20 md:pb-24">
+        {{-- TOOLBAR --}}
+        <div class="flex flex-wrap items-center justify-between gap-3 border-y border-black/10 py-3 mb-6">
+            <button type="button" onclick="toggleFilters(true)" class="inline-flex items-center gap-2 text-[10px] uppercase tracking-widest font-bold border border-black px-4 py-2.5 hover:bg-black hover:text-white transition">
+                <i class="fa-solid fa-sliders"></i> Filter
+                @if($activeFilterCount)<span class="bg-black text-white rounded-full w-5 h-5 flex items-center justify-center text-[9px]">{{ $activeFilterCount }}</span>@endif
+            </button>
+
+            <p class="order-3 sm:order-none w-full sm:w-auto text-xs text-black/50">{{ $products->total() }} produk</p>
+
+            <form action="{{ route('shop') }}" method="GET" class="flex items-center gap-2">
+                @foreach(request()->except(['sort', 'page']) as $key => $value)
+                    @if(is_array($value))
+                        @foreach($value as $v)<input type="hidden" name="{{ $key }}[]" value="{{ $v }}">@endforeach
+                    @else
+                        <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                    @endif
+                @endforeach
+                <label for="sort" class="text-[10px] uppercase tracking-widest text-black/50 hidden sm:block">Urutkan</label>
+                <select id="sort" name="sort" onchange="this.form.submit()" class="bg-transparent border border-black/20 rounded px-3 py-2 text-xs font-semibold focus:outline-none focus:border-black">
+                    @foreach($sortOptions as $value => $label)
+                        <option value="{{ $value }}" @selected($sort === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </form>
+        </div>
+
+        {{-- CHIP FILTER AKTIF --}}
+        @if($activeFilterCount || filled($filters['q'] ?? null))
+            <div class="flex flex-wrap items-center gap-2 mb-8">
+                @if(filled($filters['q'] ?? null))
+                    <a href="{{ $without('q') }}" class="inline-flex items-center gap-2 bg-black text-white text-[10px] uppercase tracking-widest font-bold px-3 py-1.5 rounded-full">"{{ $filters['q'] }}" <i class="fa-solid fa-xmark"></i></a>
+                @endif
+                @foreach($selectedFamilies as $family)
+                    <a href="{{ $without('family', $family) }}" class="inline-flex items-center gap-2 bg-black text-white text-[10px] uppercase tracking-widest font-bold px-3 py-1.5 rounded-full">{{ \App\Models\Product::FAMILIES[$family] }} <i class="fa-solid fa-xmark"></i></a>
+                @endforeach
+                @if(filled($filters['gender'] ?? null))
+                    <a href="{{ $without('gender') }}" class="inline-flex items-center gap-2 bg-black text-white text-[10px] uppercase tracking-widest font-bold px-3 py-1.5 rounded-full">{{ $filters['gender'] }} <i class="fa-solid fa-xmark"></i></a>
+                @endif
+                @if(isset($filters['min']) || isset($filters['max']))
+                    <a href="{{ $without('price') }}" class="inline-flex items-center gap-2 bg-black text-white text-[10px] uppercase tracking-widest font-bold px-3 py-1.5 rounded-full">
+                        Rp {{ number_format($filters['min'] ?? 0, 0, ',', '.') }} – {{ isset($filters['max']) ? 'Rp ' . number_format($filters['max'], 0, ',', '.') : '∞' }} <i class="fa-solid fa-xmark"></i>
+                    </a>
+                @endif
+                @if($filters['in_stock'] ?? false)
+                    <a href="{{ $without('in_stock') }}" class="inline-flex items-center gap-2 bg-black text-white text-[10px] uppercase tracking-widest font-bold px-3 py-1.5 rounded-full">Tersedia <i class="fa-solid fa-xmark"></i></a>
+                @endif
+                <a href="{{ route('shop') }}" class="text-[10px] uppercase tracking-widest font-bold text-black/50 hover:text-black underline underline-offset-4 ml-1">Hapus semua</a>
             </div>
+        @endif
+
+        {{-- GRID PRODUK --}}
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-14 lg:gap-x-12">
+            @forelse($products as $product)
+                @include('partials.product-card', ['product' => $product])
             @empty
-            <div class="col-span-3 text-center py-10">
-                <p class="text-lg font-bold">Data produk belum ada di database.</p>
-            </div>
+                <div class="col-span-full text-center py-16">
+                    <i class="fa-solid fa-wind text-4xl text-black/15 mb-4"></i>
+                    <p class="text-lg font-bold font-display uppercase">Tidak ada parfum yang cocok</p>
+                    <p class="text-sm text-black/50 mt-2 mb-6">Coba ubah kata kunci atau kurangi filter.</p>
+                    <a href="{{ route('shop') }}" class="inline-block border border-black px-6 py-2.5 text-[10px] uppercase tracking-widest font-bold hover:bg-black hover:text-white transition">Lihat Semua Produk</a>
+                </div>
             @endforelse
         </div>
+
+        {{-- PAGINATION --}}
+        @if($products->hasPages())
+            <nav class="flex items-center justify-center gap-2 mt-16" aria-label="Halaman">
+                @if($products->onFirstPage())
+                    <span class="w-10 h-10 flex items-center justify-center border border-black/10 text-black/20"><i class="fa-solid fa-chevron-left text-xs"></i></span>
+                @else
+                    <a href="{{ $products->previousPageUrl() }}" class="w-10 h-10 flex items-center justify-center border border-black hover:bg-black hover:text-white transition" aria-label="Sebelumnya"><i class="fa-solid fa-chevron-left text-xs"></i></a>
+                @endif
+                @foreach($products->getUrlRange(max(1, $products->currentPage() - 2), min($products->lastPage(), $products->currentPage() + 2)) as $page => $url)
+                    <a href="{{ $url }}" class="w-10 h-10 flex items-center justify-center text-xs font-bold font-display {{ $page === $products->currentPage() ? 'bg-black text-white' : 'border border-black/20 hover:border-black' }}">{{ $page }}</a>
+                @endforeach
+                @if($products->hasMorePages())
+                    <a href="{{ $products->nextPageUrl() }}" class="w-10 h-10 flex items-center justify-center border border-black hover:bg-black hover:text-white transition" aria-label="Berikutnya"><i class="fa-solid fa-chevron-right text-xs"></i></a>
+                @else
+                    <span class="w-10 h-10 flex items-center justify-center border border-black/10 text-black/20"><i class="fa-solid fa-chevron-right text-xs"></i></span>
+                @endif
+            </nav>
+        @endif
     </section>
-    @include('partials.footer')
 
-    <!-- MODAL QUICK VIEW -->
-    <div id="product-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 modal-hidden">
-        <div class="bg-[#DDE0D8] max-w-2xl w-full rounded-xl overflow-hidden shadow-2xl relative border border-black/20 modal-content">
-            <button onclick="closeModal()" class="absolute top-4 right-4 text-black text-xl hover:opacity-50 z-10 bg-white/50 w-8 h-8 rounded-full flex items-center justify-center transition-transform hover:rotate-90"><i class="fa-solid fa-xmark"></i></button>
-            <div class="p-8 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-                <div id="modal-bottle-container" class="bg-[#C5C9BE] p-6 rounded-lg flex items-center justify-center h-80"></div>
-                <div class="modal-text">
-                    <span id="modal-num" class="text-xs font-display text-black/50 tracking-widest">001</span>
-                    <h3 id="modal-title" class="font-display text-3xl font-bold tracking-wider mt-1 mb-2">TITLE</h3>
-                    <p id="modal-price" class="font-display text-xl font-bold mb-2 text-black">Rp 1.200.000</p>
-                    <p id="modal-stock" class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-6">Stok Tersedia: 10</p>
-                    <p id="modal-desc" class="text-sm text-black/70 leading-relaxed mb-8">Description</p>
-                    <button id="modal-add-btn" class="w-full bg-black text-white py-4 text-xs tracking-widest uppercase font-display hover:bg-stone-800 transition">Add to Shopping Bag</button>
-                </div>
-            </div>
-        </div>
-    </div>
+    {{-- PANEL FILTER --}}
+    <div id="filter-drawer" class="fixed inset-0 z-[60] pointer-events-none">
+        <div id="filter-backdrop" onclick="toggleFilters(false)" class="absolute inset-0 bg-black/50 opacity-0 transition-opacity duration-300"></div>
+        <form id="filter-panel" action="{{ route('shop') }}" method="GET" class="absolute top-0 left-0 h-full w-full sm:max-w-sm bg-[#DDE0D8] shadow-2xl flex flex-col -translate-x-full transition-transform duration-300">
+            @if(filled($filters['q'] ?? null))<input type="hidden" name="q" value="{{ $filters['q'] }}">@endif
+            <input type="hidden" name="sort" value="{{ $sort }}">
 
-    <!-- CART DRAWER -->
-    <div id="cart-drawer" class="fixed inset-0 z-50 pointer-events-none">
-        <div id="cart-backdrop" onclick="toggleCart()" class="absolute inset-0 bg-black/50 opacity-0 transition-opacity duration-300 pointer-events-none"></div>
-        <div id="cart-panel" class="absolute top-0 right-0 max-w-md w-full h-full bg-[#DDE0D8] shadow-2xl p-6 transform translate-x-full transition-transform duration-300 pointer-events-auto flex flex-col justify-between">
-            <div>
-                <div class="flex items-center justify-between border-b border-black/10 pb-4 mb-6">
-                    <h3 class="font-bold text-lg tracking-widest" style="font-family: Syne;">YOUR BAG</h3>
-                    <button onclick="toggleCart()" class="text-lg hover:opacity-50"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-                <div id="cart-items" class="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
-                    <p class="text-xs text-black/50 tracking-wider uppercase text-center py-8">Your shopping bag is empty.</p>
-                </div>
+            <div class="h-16 px-5 sm:px-6 flex items-center justify-between border-b border-black/10 shrink-0">
+                <h3 class="font-display font-bold tracking-widest">FILTER</h3>
+                <button type="button" onclick="toggleFilters(false)" aria-label="Tutup filter" class="w-10 h-10 -mr-2 flex items-center justify-center text-lg hover:opacity-50"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <div class="border-t border-black/10 pt-4">
-                <div class="flex justify-between font-bold text-sm mb-4" style="font-family: Syne;"><span>TOTAL</span><span id="cart-total">Rp 0</span></div>
-                <button onclick="checkout()" class="w-full bg-black text-white py-4 text-xs tracking-[0.2em] uppercase font-bold hover:bg-stone-800 transition" style="font-family: Syne;">Proceed to Checkout</button>
+
+            <div class="flex-1 overflow-y-auto px-5 sm:px-6 py-6 space-y-8">
+                <fieldset>
+                    <legend class="text-[10px] font-bold uppercase tracking-[0.25em] text-black/50 mb-3">Scent Family</legend>
+                    <div class="flex flex-wrap gap-2">
+                        @foreach(\App\Models\Product::FAMILIES as $key => $label)
+                            <label class="cursor-pointer">
+                                <input type="checkbox" name="family[]" value="{{ $key }}" class="peer sr-only" @checked(in_array($key, $selectedFamilies))>
+                                <span class="inline-block border border-black/30 px-3 py-2 text-[10px] uppercase tracking-widest font-bold peer-checked:bg-black peer-checked:text-white peer-checked:border-black transition">{{ $label }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </fieldset>
+
+                <fieldset>
+                    <legend class="text-[10px] font-bold uppercase tracking-[0.25em] text-black/50 mb-3">Untuk</legend>
+                    <div class="grid grid-cols-4 gap-2">
+                        @foreach(['' => 'Semua', 'Male' => 'Pria', 'Female' => 'Wanita', 'Unisex' => 'Unisex'] as $value => $label)
+                            <label class="cursor-pointer">
+                                <input type="radio" name="gender" value="{{ $value }}" class="peer sr-only" @checked(($filters['gender'] ?? '') === $value)>
+                                <span class="block text-center border border-black/30 py-2 text-[10px] uppercase tracking-widest font-bold peer-checked:bg-black peer-checked:text-white peer-checked:border-black transition">{{ $label }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </fieldset>
+
+                <fieldset>
+                    <legend class="text-[10px] font-bold uppercase tracking-[0.25em] text-black/50 mb-3">Harga</legend>
+                    <div class="space-y-2 mb-4">
+                        @foreach($priceRanges as $range)
+                            <button type="button" onclick="setPrice({{ $range['min'] ?? 'null' }}, {{ $range['max'] ?? 'null' }})" class="w-full text-left text-sm px-3 py-2 border border-black/15 hover:border-black transition">{{ $range['label'] }}</button>
+                        @endforeach
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="block">
+                            <span class="text-[10px] uppercase tracking-widest text-black/50">Min (Rp)</span>
+                            <input type="number" min="0" step="50000" name="min" id="price-min" value="{{ $filters['min'] ?? '' }}" class="w-full bg-transparent border-b border-black/30 py-2 text-base sm:text-sm focus:outline-none focus:border-black">
+                        </label>
+                        <label class="block">
+                            <span class="text-[10px] uppercase tracking-widest text-black/50">Max (Rp)</span>
+                            <input type="number" min="0" step="50000" name="max" id="price-max" value="{{ $filters['max'] ?? '' }}" class="w-full bg-transparent border-b border-black/30 py-2 text-base sm:text-sm focus:outline-none focus:border-black">
+                        </label>
+                    </div>
+                </fieldset>
+
+                <label class="flex items-center justify-between gap-4 cursor-pointer">
+                    <span class="text-sm font-semibold">Hanya yang tersedia</span>
+                    <input type="checkbox" name="in_stock" value="1" class="w-5 h-5 accent-black" @checked($filters['in_stock'] ?? false)>
+                </label>
             </div>
-        </div>
+
+            <div class="p-5 sm:p-6 border-t border-black/10 grid grid-cols-2 gap-3 shrink-0">
+                <a href="{{ route('shop', array_filter(['q' => $filters['q'] ?? null, 'sort' => $sort])) }}" class="text-center border border-black py-3 text-[10px] uppercase tracking-widest font-bold hover:bg-black/5 transition">Reset</a>
+                <button type="submit" class="bg-black text-white py-3 text-[10px] uppercase tracking-widest font-bold hover:bg-stone-800 transition">Terapkan</button>
+            </div>
+        </form>
     </div>
-    @include('partials.logout-modal')
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-    <script>AOS.init({ duration: 1000, once: true, offset: 50 });</script>
-    <script src="{{ asset('js/script.js') }}"></script>
-</body>
-</html>
+@endsection
+
+@push('scripts')
+    <script>
+        function toggleFilters(open) {
+            document.getElementById('filter-drawer').classList.toggle('pointer-events-none', !open);
+            document.getElementById('filter-panel').classList.toggle('-translate-x-full', !open);
+            document.getElementById('filter-backdrop').classList.toggle('opacity-0', !open);
+            document.body.classList.toggle('overflow-hidden', open);
+        }
+        function setPrice(min, max) {
+            document.getElementById('price-min').value = min ?? '';
+            document.getElementById('price-max').value = max ?? '';
+        }
+        // Jangan kirim field kosong supaya URL tetap rapi
+        document.getElementById('filter-panel').addEventListener('submit', function () {
+            this.querySelectorAll('input').forEach(input => {
+                if ((input.type === 'number' || input.type === 'radio' && input.checked) && input.value === '') input.disabled = true;
+            });
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleFilters(false); });
+    </script>
+@endpush

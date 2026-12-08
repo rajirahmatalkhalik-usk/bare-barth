@@ -35,56 +35,177 @@ document.addEventListener("DOMContentLoaded", function () {
     // ==========================================
     // 1. LOGIKA KERANJANG BELANJA (CART)
     // ==========================================
-    let cart = [];
+    // - Tamu (belum login): keranjang disimpan di localStorage browser.
+    // - Sudah login: keranjang milik AKUN, disimpan di database (window.BB_CART dari server).
+    //   Keranjang tamu digabung ke akun saat login, lalu dihapus dari browser,
+    //   sehingga isi keranjang akun A tidak pernah terlihat di akun B.
+    // Item: { id, title, price, qty, stock, theme }. Harga final tetap dihitung ulang di server.
+    const CART_KEY = 'bb_cart';
+    const IS_AUTH = document.body.dataset.auth === '1' && Array.isArray(window.BB_CART);
+    const FREE_SHIPPING = Number(document.body.dataset.freeShipping || 0);
+    const CSRF = document.querySelector('meta[name="csrf-token"]')?.content;
+    const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 });
 
-    function addToCart(title, price, stock) {
-        const existing = cart.find(item => item.title === title);
-        if (existing) {
-            if (existing.qty < stock) { existing.qty += 1; }
-            else { showToast('Stok tidak mencukupi!', 'error'); return; }
+    const normalizeItems = list => (Array.isArray(list) ? list : [])
+        .filter(item => item && item.id)
+        .map(item => ({ id: Number(item.id), title: String(item.title), price: Number(item.price), qty: Math.max(1, Number(item.qty) || 1), stock: Number(item.stock), theme: item.theme || 'sage' }));
+
+    let cart = [];
+    if (IS_AUTH) {
+        cart = normalizeItems(window.BB_CART);
+        // Sisa keranjang tamu sudah digabung saat login — jangan sampai terbawa ke akun lain
+        localStorage.removeItem(CART_KEY);
+    } else {
+        try { cart = normalizeItems(JSON.parse(localStorage.getItem(CART_KEY) || '[]')); } catch (e) { cart = []; }
+    }
+
+    let syncTimer = null;
+    let syncPromise = Promise.resolve();
+
+    /** Kirim seluruh isi keranjang ke server (khusus akun yang login). */
+    function syncToServer() {
+        clearTimeout(syncTimer);
+        const payload = { items: cart.map(item => ({ product_id: item.id, qty: item.qty })) };
+        syncPromise = fetch('/cart/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF },
+            body: JSON.stringify(payload),
+            keepalive: true,
+        }).then(res => res.ok ? res.json() : null).then(data => {
+            if (!data) return;
+            // Perbarui harga/stok terbaru dari server tanpa mengubah jumlah yang sedang diedit
+            const fresh = normalizeItems(data.items);
+            if (fresh.length !== cart.length) { cart = fresh; renderCart(); return; }
+            fresh.forEach(f => { const c = cart.find(i => i.id === f.id); if (c) Object.assign(c, { price: f.price, stock: f.stock, title: f.title }); });
+            renderCart();
+        }).catch(() => {});
+        return syncPromise;
+    }
+
+    function saveCart() {
+        if (IS_AUTH) {
+            clearTimeout(syncTimer);
+            syncTimer = setTimeout(syncToServer, 400);
         } else {
-            cart.push({ title, price, qty: 1, stock });
+            localStorage.setItem(CART_KEY, JSON.stringify(cart));
+        }
+    }
+
+    /** Simpan sekarang juga (mis. sebelum pindah halaman). */
+    function flushCart() {
+        if (!IS_AUTH) { saveCart(); return Promise.resolve(); }
+        return syncToServer();
+    }
+
+    // Jangan sampai perubahan terakhir hilang saat pengguna menutup / pindah halaman
+    window.addEventListener('pagehide', () => { if (IS_AUTH && syncTimer) syncToServer(); });
+
+    /** addToCart({id, name, price, stock, theme}, qty) — juga menerima format lama (title, price, stock). */
+    function addToCart(product, qtyOrPrice, legacyStock) {
+        if (typeof product !== 'object') {
+            showToast('Silakan buka detail produk untuk menambahkannya ke keranjang.', 'error');
+            return;
+        }
+        const qty = Math.max(1, Number(qtyOrPrice) || 1);
+        const existing = cart.find(item => item.id === Number(product.id));
+        const currentQty = existing ? existing.qty : 0;
+
+        if (currentQty + qty > product.stock) {
+            showToast(product.stock > currentQty ? `Stok tersisa ${product.stock}.` : 'Stok tidak mencukupi!', 'error');
+            return;
+        }
+
+        if (existing) {
+            existing.qty += qty;
+            existing.price = Number(product.price);
+            existing.stock = Number(product.stock);
+        } else {
+            cart.push({ id: Number(product.id), title: product.name, price: Number(product.price), qty, stock: Number(product.stock), theme: product.theme || 'sage' });
         }
         updateCartUI();
         toggleCart(true);
     }
 
     function updateCartUI() {
+        saveCart();
+        renderCart();
+    }
+
+    function renderCart() {
         const countEl = document.getElementById('cart-count');
         const itemsEl = document.getElementById('cart-items');
         const totalEl = document.getElementById('cart-total');
-        const formatter = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 });
+        const progressEl = document.getElementById('cart-free-shipping');
 
         const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
         const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
 
-        if (countEl) countEl.innerText = totalQty;
-        if (totalEl) totalEl.innerText = formatter.format(totalPrice);
+        if (countEl) {
+            countEl.innerText = totalQty;
+            countEl.classList.toggle('hidden', totalQty === 0);
+        }
+        if (totalEl) totalEl.innerText = rupiah.format(totalPrice);
+
+        if (progressEl && FREE_SHIPPING > 0) {
+            const remaining = FREE_SHIPPING - totalPrice;
+            const percent = Math.min(100, Math.round((totalPrice / FREE_SHIPPING) * 100));
+            progressEl.classList.toggle('hidden', cart.length === 0);
+            progressEl.querySelector('[data-text]').innerHTML = remaining > 0
+                ? `Tambah <strong>${rupiah.format(remaining)}</strong> lagi untuk <strong>gratis ongkir</strong>.`
+                : '<i class="fa-solid fa-truck-fast mr-1"></i> Selamat! Pesanan Anda <strong>gratis ongkir</strong>.';
+            progressEl.querySelector('[data-bar]').style.width = percent + '%';
+        }
+
         if (!itemsEl) return;
 
         if (cart.length === 0) {
-            itemsEl.innerHTML = '<p class="text-xs text-black/50 tracking-wider uppercase text-center py-8">Your shopping bag is empty.</p>';
+            itemsEl.innerHTML = `
+                <div class="text-center py-14">
+                    <i class="fa-solid fa-bag-shopping text-4xl text-black/15 mb-4"></i>
+                    <p class="text-xs text-black/50 tracking-wider uppercase mb-6">Your shopping bag is empty.</p>
+                    <a href="/shop" class="inline-block border border-black px-6 py-2.5 text-[10px] uppercase tracking-widest font-bold hover:bg-black hover:text-white transition">Explore Collection</a>
+                </div>`;
             return;
         }
 
         itemsEl.innerHTML = cart.map((item, index) => `
-            <div class="flex justify-between items-center bg-[#C5C9BE]/50 p-3 rounded mb-2">
-                <div>
-                    <h4 class="text-xs font-bold tracking-wider" style="font-family: Syne;">${item.title}</h4>
-                    <p class="text-[10px] text-black/60">${formatter.format(item.price)} x ${item.qty}</p>
+            <div class="flex items-center gap-3 bg-white/50 p-3 rounded">
+                <a href="/product/${item.id}" class="w-12 h-14 rounded product-stage flex items-center justify-center shrink-0 overflow-hidden">
+                    <span class="w-4 h-9 rounded-sm shadow-inner" style="background: ${themeColor(item.theme)}"></span>
+                </a>
+                <div class="min-w-0 flex-1">
+                    <a href="/product/${item.id}" class="block text-xs font-bold tracking-wider truncate" style="font-family: Syne;">${escapeHtml(item.title)}</a>
+                    <p class="text-[10px] text-black/60">${rupiah.format(item.price)}</p>
+                    <div class="flex items-center gap-1.5 mt-1.5">
+                        <button onclick="changeQty(${index}, -1)" aria-label="Kurangi" class="w-7 h-7 bg-black/10 text-sm font-bold rounded flex items-center justify-center hover:bg-black/20">-</button>
+                        <span class="text-xs font-bold w-6 text-center">${item.qty}</span>
+                        <button onclick="changeQty(${index}, 1)" aria-label="Tambah" class="w-7 h-7 bg-black/10 text-sm font-bold rounded flex items-center justify-center hover:bg-black/20 ${item.qty >= item.stock ? 'opacity-40' : ''}">+</button>
+                    </div>
                 </div>
-                <div class="flex items-center space-x-2">
-                    <button onclick="changeQty(${index}, -1)" class="w-5 h-5 bg-black/10 text-xs font-bold rounded flex items-center justify-center hover:bg-black/20">-</button>
-                    <span class="text-xs font-bold">${item.qty}</span>
-                    <button onclick="changeQty(${index}, 1)" class="w-5 h-5 bg-black/10 text-xs font-bold rounded flex items-center justify-center hover:bg-black/20">+</button>
-                    <button onclick="removeItem(${index})" class="text-red-500 hover:text-red-700 ml-1"><i class="fa-solid fa-xmark"></i></button>
+                <div class="flex flex-col items-end justify-between self-stretch shrink-0">
+                    <button onclick="removeItem(${index})" aria-label="Hapus" class="w-7 h-7 -mr-1 text-black/40 hover:text-red-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+                    <span class="text-xs font-bold">${rupiah.format(item.price * item.qty)}</span>
                 </div>
             </div>
         `).join('');
     }
 
+    const THEME_COLORS = {
+        sage: '#A1B39E', teal: '#3E6B65', amber: '#B25E38', orange: '#B25E38', obsidian: '#3D4040',
+        emerald: '#2E6948', bronze: '#8C7853', burgundy: '#6C1E2B', rosewood: '#65000B', chestnut: '#5C4033',
+        sapphire: '#154487', charcoal: '#36454F', plum: '#4B1E4B', caramel: '#AF6E4D', forest: '#228B22',
+    };
+    function themeColor(theme) { return THEME_COLORS[theme] || THEME_COLORS.sage; }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.innerText = text ?? '';
+        return div.innerHTML;
+    }
+
     function changeQty(index, delta) {
-        if (delta > 0 && cart[index].qty >= cart[index].stock) return showToast('Stok tidak mencukupi!', 'error');
+        if (!cart[index]) return;
+        if (delta > 0 && cart[index].qty >= cart[index].stock) return showToast(`Stok tersisa ${cart[index].stock}.`, 'error');
         cart[index].qty += delta;
         if (cart[index].qty <= 0) cart.splice(index, 1);
         updateCartUI();
@@ -92,19 +213,22 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function removeItem(index) { cart.splice(index, 1); updateCartUI(); }
 
+    function clearCart() { cart = []; updateCartUI(); }
+
     function toggleCart(forceOpen = false) {
         const drawer = document.getElementById('cart-drawer');
         const panel = document.getElementById('cart-panel');
         const backdrop = document.getElementById('cart-backdrop');
         if (!drawer || !panel || !backdrop) return;
-
         const isOpen = !panel.classList.contains('translate-x-full');
         if (forceOpen || !isOpen) {
             drawer.classList.remove('pointer-events-none');
             panel.classList.remove('translate-x-full');
             backdrop.classList.remove('opacity-0');
             backdrop.classList.add('opacity-100', 'pointer-events-auto');
+            document.body.classList.add('overflow-hidden');
         } else {
+            document.body.classList.remove('overflow-hidden');
             panel.classList.add('translate-x-full');
             backdrop.classList.remove('opacity-100', 'pointer-events-auto');
             backdrop.classList.add('opacity-0');
@@ -112,46 +236,55 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    function checkout() {
+    async function checkout() {
         if (cart.length === 0) return showToast('Your bag is empty!', 'error');
-        const total = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-        sessionStorage.setItem('cart_total', total);
-        window.location.href = "/checkout";
+        await flushCart();
+        window.location.href = '/checkout';
     }
+
+    /** API kecil untuk halaman checkout: baca & ubah keranjang yang sama dengan "Your Bag". */
+    window.bbCart = {
+        isAuth: IS_AUTH,
+        get: () => cart.map(item => ({ ...item })),
+        set(items) { cart = normalizeItems(items); updateCartUI(); },
+        flush: flushCart,
+    };
 
     // ==========================================
     // 2. QUICK VIEW
     // ==========================================
-    function openModal(cardEl, title, price, desc, theme, num, stock) {
-        const modalTitle = document.getElementById('modal-title');
-        if (!modalTitle) return;
-        document.getElementById('modal-title').innerText = title;
-        document.getElementById('modal-desc').innerText = desc;
-        document.getElementById('modal-num').innerText = num;
-        document.getElementById('modal-stock').innerText = 'Stok Tersedia: ' + stock;
-        const formatter = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 });
-        document.getElementById('modal-price').innerText = formatter.format(price);
-        const modalBtn = document.getElementById('modal-add-btn');
-        modalBtn.onclick = function () { addToCart(title, price, stock); closeModal(); };
-        if (stock <= 0) {
-            modalBtn.disabled = true;
-            modalBtn.innerText = 'Out of Stock';
-            modalBtn.classList.add('bg-gray-400', 'cursor-not-allowed');
-        } else {
-            modalBtn.disabled = false;
-            modalBtn.innerText = 'Add to Shopping Bag';
-            modalBtn.classList.remove('bg-gray-400', 'cursor-not-allowed');
+    function openModal(cardEl, product) {
+        if (!document.getElementById('modal-title') || typeof product !== 'object') return;
+        document.getElementById('modal-title').innerText = product.name;
+        document.getElementById('modal-desc').innerText = product.description || '';
+        document.getElementById('modal-num').innerText = product.number || '';
+        document.getElementById('modal-stock').innerText = product.stock > 0 ? 'Stok Tersedia: ' + product.stock : 'Stok Habis';
+        document.getElementById('modal-price').innerText = rupiah.format(product.price);
+        const detailLink = document.getElementById('modal-detail-link');
+        if (detailLink) detailLink.href = '/product/' + product.id;
+
+        const notesEl = document.getElementById('modal-notes');
+        if (notesEl) {
+            const notes = [['Top', product.top_notes], ['Heart', product.heart_notes], ['Base', product.base_notes]].filter(n => n[1]);
+            notesEl.innerHTML = notes.map(([label, value]) => `<div class="flex gap-3 text-xs"><span class="w-12 shrink-0 font-bold uppercase tracking-widest text-[10px] text-black/40 pt-0.5">${label}</span><span class="text-black/70">${escapeHtml(value)}</span></div>`).join('');
+            notesEl.classList.toggle('hidden', notes.length === 0);
         }
+
+        const modalBtn = document.getElementById('modal-add-btn');
+        modalBtn.onclick = function () { addToCart(product, 1); closeModal(); };
+        modalBtn.disabled = product.stock <= 0;
+        modalBtn.innerText = product.stock > 0 ? 'Add to Shopping Bag' : 'Out of Stock';
+        modalBtn.classList.toggle('bg-gray-400', product.stock <= 0);
+        modalBtn.classList.toggle('cursor-not-allowed', product.stock <= 0);
+
         const container = document.getElementById('modal-bottle-container');
-        if (container && cardEl) {
-            const originalSvg = cardEl.querySelector('.glass-bottle');
-            if (originalSvg) {
-                container.innerHTML = '';
-                const clone = originalSvg.cloneNode(true);
-                clone.classList.remove('w-48', 'h-64');
-                clone.classList.add('w-40', 'h-56', 'modal-bottle');
-                container.appendChild(clone);
-            }
+        const originalSvg = cardEl && cardEl.querySelector('.glass-bottle');
+        if (container && originalSvg) {
+            container.innerHTML = '';
+            const clone = originalSvg.cloneNode(true);
+            clone.classList.remove('w-48', 'h-64');
+            clone.classList.add('w-40', 'h-56', 'modal-bottle');
+            container.appendChild(clone);
         }
         const modal = document.getElementById('product-modal');
         if (modal) { modal.classList.remove('hidden'); modal.classList.remove('modal-hidden'); modal.classList.add('flex'); }
@@ -191,88 +324,20 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // ==========================================
-    // 4. AJAX KIRIM ULASAN & UPLOAD FOTO
+    // 4. VALIDASI FORM ULASAN (dikirim normal, halaman dimuat ulang)
     // ==========================================
     const detailReviewForm = document.querySelector('form[action*="/review/"]');
     if (detailReviewForm) {
-        detailReviewForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            const form = this;
-            const submitBtn = form.querySelector('button[type="submit"]');
-            const originalText = submitBtn.innerText;
-            const ratingInput = form.querySelector('input[name="rating"]');
-
-            if (!ratingInput || !ratingInput.value) {
+        detailReviewForm.addEventListener('submit', function (e) {
+            const rating = this.querySelector('input[name="rating"]');
+            if (!rating || !rating.value) {
+                e.preventDefault();
                 showToast('Silakan pilih rating bintang terlebih dahulu!', 'error');
                 return;
             }
-
-            submitBtn.innerText = 'Mengirim...';
-            submitBtn.disabled = true;
-            const formData = new FormData(form);
-
-            fetch(form.action, {
-                method: 'POST',
-                body: formData,
-                headers: { 'Accept': 'application/json' }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    let imageHtml = '';
-                    if (data.review.image) {
-                        imageHtml = `
-                            <div class="mt-4">
-                                <img src="${data.review.image}" alt="Review Image" class="w-32 h-32 object-cover rounded-lg border border-gray-200 shadow-sm cursor-pointer hover:scale-105 transition">
-                            </div>
-                        `;
-                    }
-                    const newReviewHtml = `
-                        <div class="bg-white p-6 rounded-xl shadow-sm border border-black/5 review-item" data-aos="fade-up">
-                            <div class="flex items-center justify-between mb-2">
-                                <div class="flex items-center space-x-3">
-                                    <div class="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center font-bold text-gray-500">
-                                        ${data.review.name.charAt(0)}
-                                    </div>
-                                    <div>
-                                        <p class="font-bold text-sm">${data.review.name} (Anda)</p>
-                                        <p class="text-[10px] text-gray-400">${data.review.date}</p>
-                                    </div>
-                                </div>
-                                <div class="text-yellow-500">
-                                    ${'★'.repeat(data.review.rating)}${'☆'.repeat(5 - data.review.rating)}
-                                </div>
-                            </div>
-                            <p class="text-sm text-gray-600 leading-relaxed mt-4">${data.review.comment || 'Tidak ada komentar.'}</p>
-                            ${imageHtml}
-                        </div>
-                    `;
-                    const reviewList = document.querySelector('.space-y-6');
-                    if (reviewList) reviewList.insertAdjacentHTML('afterbegin', newReviewHtml);
-
-                    form.reset();
-                    submitBtn.innerText = originalText;
-                    submitBtn.disabled = false;
-
-                    const stars = document.querySelectorAll('#star-rating i');
-                    stars.forEach((s, index) => {
-                        if (index < 5) {
-                            s.classList.remove('fa-regular', 'text-gray-300');
-                            s.classList.add('fa-solid', 'active');
-                        }
-                    });
-                    if (document.getElementById('rating-value')) {
-                        document.getElementById('rating-value').value = 5;
-                    }
-                    showToast('Ulasan berhasil dikirim!');
-                }
-            })
-            .catch(error => {
-                console.error(error);
-                showToast('Gagal mengirim ulasan. Pastikan Anda sudah login.', 'error');
-                submitBtn.innerText = originalText;
-                submitBtn.disabled = false;
-            });
+            const btn = this.querySelector('button[type="submit"]');
+            btn.disabled = true;
+            btn.innerText = 'Mengirim...';
         });
     }
 
@@ -284,10 +349,7 @@ document.addEventListener("DOMContentLoaded", function () {
             // Ambil CSRF Token dari meta tag di head
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
-            if (!csrfToken) {
-                alert('CSRF Token tidak ditemukan. Pastikan meta tag csrf ada di head.');
-                return;
-            }
+            if (!csrfToken) return;
 
             const response = await fetch("/favorites/toggle", {
                 method: 'POST',
@@ -300,8 +362,9 @@ document.addEventListener("DOMContentLoaded", function () {
             });
 
             if (!response.ok) {
-                if(response.status === 401 || response.status === 419) {
-                    alert('Sesi login Anda telah habis. Silakan login ulang.');
+                if (response.status === 401 || response.status === 419) {
+                    showToast('Silakan login untuk menyimpan favorit.', 'error');
+                    setTimeout(() => { window.location.href = '/login'; }, 1200);
                     return;
                 }
                 throw new Error('Network response was not ok');
@@ -321,7 +384,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         } catch (error) {
             console.error('Error:', error);
-            alert('Gagal memproses favorit. Error: ' + error.message);
+            showToast('Gagal memproses favorit. Coba lagi.', 'error');
         }
     };
 
@@ -443,6 +506,17 @@ document.addEventListener("DOMContentLoaded", function () {
     window.checkout         = checkout;
     window.openModal        = openModal;
     window.closeModal       = closeModal;
+    window.clearCart        = clearCart;
+    window.showToast        = showToast;
+
+    renderCart();
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        closeModal();
+        const panel = document.getElementById('cart-panel');
+        if (panel && !panel.classList.contains('translate-x-full')) toggleCart();
+    });
 
     console.log("✅ script.js berhasil dimuat & siap.");
 });

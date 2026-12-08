@@ -17,6 +17,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'admin' => \App\Http\Middleware\IsAdmin::class,
         ]);
+
+        // Render meneruskan request lewat proxy HTTPS: percayai header X-Forwarded-*
+        // agar Laravel tahu koneksinya HTTPS (cookie secure, redirect, URL).
+        $middleware->trustProxies(at: '*');
+
+        // Webhook Midtrans dikirim dari server Midtrans (tanpa token CSRF).
+        // Keamanannya dijaga lewat verifikasi signature_key di MidtransController.
+        $middleware->validateCsrfTokens(except: ['midtrans/callback']);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

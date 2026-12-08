@@ -1,67 +1,70 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Riwayat Pesanan | BARE BARTH©</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Syne:wght@400;500;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
-    <script>tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'], display: ['Syne', 'sans-serif'] } } } }</script>
-</head>
-<body class="font-sans antialiased bg-[#DDE0D8] text-[#1A1A1A] min-h-screen">
+@extends('layouts.store')
 
-    <!-- NAVBAR PARTIAL (STAY) -->
-    @include('partials.navbar')
+@section('title', 'Riwayat Pesanan')
 
-    <!-- KONTEN RIWAYAT -->
-    <div class="max-w-4xl mx-auto py-20 px-6">
-        <h1 class="font-display text-3xl font-bold mb-8 border-b border-black/10 pb-4">RIWAYAT PESANAN</h1>
-
-        <div class="bg-white rounded-xl shadow-sm border border-black/5 overflow-hidden">
-            <table class="w-full text-left text-sm">
-                <thead class="bg-gray-50 border-b">
-                    <tr class="text-gray-500 uppercase text-[10px] tracking-widest">
-                        <th class="p-4 font-bold">ID Pesanan</th>
-                        <th class="p-4 font-bold">Tanggal</th>
-                        <th class="p-4 font-bold">Total</th>
-                        <th class="p-4 font-bold">Status</th>
-                        <th class="p-4 font-bold">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($orders as $order)
-                    <tr class="border-b">
-                        <td class="p-4 font-bold">#{{ $order->id }}</td>
-                        <td class="p-4">{{ $order->created_at->format('d M Y') }}</td>
-                        <td class="p-4">Rp {{ number_format($order->total_price, 0, ',', '.') }}</td>
-                        <td class="p-4">
-                            @if($order->status == 'pending')
-                                <span class="bg-yellow-100 text-yellow-700 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider">Menunggu Pembayaran</span>
-                            @elseif($order->status == 'paid')
-                                <span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider">Diproses (Dibayar)</span>
-                            @elseif($order->status == 'processing')
-                                <span class="bg-orange-100 text-orange-700 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider">Dikemas</span>
-                            @elseif($order->status == 'shipped')
-                                <span class="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider">Dikirim</span>
-                            @elseif($order->status == 'completed')
-                                <span class="bg-gray-800 text-white px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider">Selesai</span>
-                            @endif
-                        </td>
-                        <td class="p-4">
-                            <a href="{{ route('user.order.detail', $order->id) }}" class="text-[10px] uppercase font-bold text-black border-b border-black pb-0.5 hover:opacity-50 transition">Lihat Detail</a>
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="5" class="p-8 text-center text-gray-500 text-sm">Belum ada pesanan.</td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
+@section('content')
+    <div class="max-w-4xl mx-auto py-10 md:py-20 px-4 sm:px-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-black/10 pb-4 mb-6 md:mb-8">
+            <h1 class="font-display text-2xl sm:text-3xl font-bold uppercase">Riwayat Pesanan</h1>
+            <a href="{{ route('profile') }}" class="self-start sm:self-auto text-[10px] uppercase font-bold tracking-widest border border-black px-4 py-2 hover:bg-black hover:text-white transition">Profil Saya</a>
         </div>
+
+        @if($orders->isEmpty())
+            <div class="bg-white rounded-xl border border-black/5 text-center py-16 px-6">
+                <i class="fa-solid fa-receipt text-4xl text-gray-300 mb-4"></i>
+                <p class="text-gray-500 font-bold">Belum ada pesanan.</p>
+                <a href="{{ route('shop') }}" class="inline-block mt-6 bg-black text-white px-6 py-3 text-[10px] uppercase tracking-widest font-bold hover:bg-gray-800 transition">Mulai Belanja</a>
+            </div>
+        @else
+            {{-- MOBILE: KARTU --}}
+            <div class="space-y-3 md:hidden">
+                @foreach($orders as $order)
+                    <a href="{{ route('user.order.detail', $order->id) }}" class="block bg-white rounded-xl border border-black/5 shadow-sm p-4 active:bg-gray-50">
+                        <div class="flex items-center justify-between gap-3 mb-3">
+                            <span class="font-bold">#{{ $order->id }}</span>
+                            @include('partials.order-status', ['status' => $order->status])
+                        </div>
+                        <div class="flex items-end justify-between gap-3">
+                            <div>
+                                <p class="text-[10px] uppercase tracking-widest text-gray-400">{{ $order->created_at->format('d M Y') }}</p>
+                                <p class="text-xs text-gray-600 truncate max-w-[200px]">{{ $order->items->pluck('product_name')->implode(', ') ?: '—' }}</p>
+                                <p class="font-bold text-lg">Rp {{ number_format($order->total_price, 0, ',', '.') }}</p>
+                            </div>
+                            <span class="text-[10px] uppercase font-bold tracking-widest">Detail <i class="fa-solid fa-arrow-right ml-1"></i></span>
+                        </div>
+                    </a>
+                @endforeach
+            </div>
+
+            {{-- DESKTOP: TABEL --}}
+            <div class="hidden md:block bg-white rounded-xl shadow-sm border border-black/5 overflow-hidden">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-gray-50 border-b">
+                        <tr class="text-gray-500 uppercase text-[10px] tracking-widest">
+                            <th class="p-4 font-bold">ID Pesanan</th>
+                            <th class="p-4 font-bold">Tanggal</th>
+                            <th class="p-4 font-bold">Produk</th>
+                            <th class="p-4 font-bold">Total</th>
+                            <th class="p-4 font-bold">Status</th>
+                            <th class="p-4 font-bold text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y">
+                        @foreach($orders as $order)
+                            <tr class="hover:bg-gray-50 transition">
+                                <td class="p-4 font-bold">#{{ $order->id }}</td>
+                                <td class="p-4">{{ $order->created_at->format('d M Y') }}</td>
+                                <td class="p-4 text-gray-600 max-w-[220px] truncate">{{ $order->items->pluck('product_name')->implode(', ') ?: '—' }}</td>
+                                <td class="p-4">Rp {{ number_format($order->total_price, 0, ',', '.') }}</td>
+                                <td class="p-4">@include('partials.order-status', ['status' => $order->status])</td>
+                                <td class="p-4 text-right">
+                                    <a href="{{ route('user.order.detail', $order->id) }}" class="text-[10px] uppercase font-bold text-black border-b border-black pb-0.5 hover:opacity-50 transition">Lihat Detail</a>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
     </div>
-</body>
-</html>
+@endsection

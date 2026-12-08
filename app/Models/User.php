@@ -19,9 +19,12 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
-        'phone',    // Tambahkan ini
-        'address',  // Tambahkan ini
-        'role',     // Jika Anda menggunakan sistem role admin/user
+        'phone',
+        'full_address',
+        'city',
+        'postal_code',
+        'province',
+        'district',
     ];
 
     /**
@@ -42,4 +45,27 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
     ];
+
+    public function orders()
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    public function cartItems()
+    {
+        return $this->hasMany(CartItem::class);
+    }
+
+    public function favorites()
+    {
+        return $this->hasMany(Favorite::class);
+    }
+
+    /** Sudah pernah membeli produk ini (pesanan terbayar)? */
+    public function hasPurchased(int $productId): bool
+    {
+        return OrderItem::where('product_id', $productId)
+            ->whereHas('order', fn ($q) => $q->where('user_id', $this->id)->whereIn('status', ['success', 'shipped', 'completed']))
+            ->exists();
+    }
 }
